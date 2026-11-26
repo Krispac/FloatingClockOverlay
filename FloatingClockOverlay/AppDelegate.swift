@@ -233,6 +233,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         s.showWorkTimePane    = true
         s.showPrimaryPane     = true
         s.showClockCompanion  = true
+        s.isCollapsed         = false
         s.isVisible           = true
     }
 
@@ -309,6 +310,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 controller.window?.setFrameOrigin(origin)
             }
 
+            controller.refreshStableFrame()
             controller.window?.orderFrontRegardless()
             mirrorControllers[name] = controller
         }

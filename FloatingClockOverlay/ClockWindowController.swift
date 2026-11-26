@@ -26,8 +26,20 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
     private var isUpdatingPaneLayout = false
     private var isUserResizing = false
     private var isApplyingProgrammaticFrame = false
+    private var isChangingCollapsedState = false
     private var clickThroughPanel: ClickThroughPanel?
     private let restoresSavedPosition: Bool
+    private static let collapsedDiameter: CGFloat = 64
+    private var previousTimerState: TimerRunState = .idle
+    // The real user-facing frames. SwiftUI can briefly resize the hosting
+    // window when the content switches between the orb and the full bar, so
+    // never use the live frame as the anchor for a collapse/expand.
+    private var stableOrbFrame: NSRect?
+    private var stableFullFrame: NSRect?
+    // The centre/top the bar and the orb share. Stored separately from the
+    // integer window frame so a few collapse/expand cycles cannot drift.
+    private var anchorX: CGFloat?
+    private var anchorTop: CGFloat?
 
     init(restoresSavedPosition: Bool = true) {
         self.restoresSavedPosition = restoresSavedPosition
@@ -75,13 +87,29 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
         isRestoringPosition = true
         if s.isFullScreen {
             applyFullScreen(true, animate: false)
+        } else if s.isCollapsed {
+            // Restore the small orb at the position saved while collapsed.
+            // Sizing first matters: the saved origin belongs to the orb, not
+            // to the full bar that may have been there before collapsing.
+            window.minSize = NSSize(width: 40, height: 40)
+            isApplyingProgrammaticFrame = true
+            window.setContentSize(NSSize(width: Self.collapsedDiameter,
+                                         height: Self.collapsedDiameter))
+            isApplyingProgrammaticFrame = false
+            restorePosition()
+            clampToScreen(window)
         } else {
             applyPreset(s.sizePreset, animate: false)
             restorePosition()
         }
         isRestoringPosition = false
+        captureStableFrame()
+        captureAnchorFromCurrentFrame()
+        previousTimerState = TimeController.shared.timerState
 
-        if s.isVisible && s.visiblePaneCount > 0 { window.orderFrontRegardless() }
+        if s.isVisible && (s.visiblePaneCount > 0 || s.isCollapsed) {
+            window.orderFrontRegardless()
+        }
         setupBurnInPrevention()
         setupDVDBounce()
         setupClickThroughPanel()
@@ -129,6 +157,8 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
         if targetID != 0, s.windowScreenID != targetID {
             s.windowScreenID = targetID
         }
+        captureStableFrame()
+        captureAnchorFromCurrentFrame()
         PositionLog.write("restored to \(targetScreen.localizedName) origin=\(Int(origin.x)),\(Int(origin.y))")
         return true
     }
@@ -140,6 +170,8 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
                 isRestoringPosition = true
                 window.setFrameOrigin(frame.origin)
                 isRestoringPosition = false
+                captureStableFrame()
+                captureAnchorFromCurrentFrame()
                 return
             }
         }
@@ -148,6 +180,8 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
         isRestoringPosition = true
         moveToPreset(.topRight, save: false)
         isRestoringPosition = false
+        captureStableFrame()
+        captureAnchorFromCurrentFrame()
     }
 
     private func beginSavedScreenRestore() {
@@ -248,7 +282,7 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc private func bringToFront() {
-        guard s.isVisible, s.visiblePaneCount > 0 else { return }
+        guard s.isVisible, s.visiblePaneCount > 0 || s.isCollapsed else { return }
         // Small delay so the newly activated app finishes raising its own windows first.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
             // orderFrontRegardless bypasses the normal "active app" restriction.
@@ -313,6 +347,8 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
             isRestoringPosition = true
             window.setFrameOrigin(savedFrame.origin)
             isRestoringPosition = false
+            captureStableFrame()
+            captureAnchorFromCurrentFrame()
             return true
         }
 
@@ -320,6 +356,8 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
         isRestoringPosition = true
         clampToScreen(window)
         isRestoringPosition = false
+        captureStableFrame()
+        captureAnchorFromCurrentFrame()
         return true
     }
 
@@ -349,6 +387,12 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
             .store(in: &cancellables)
 
         NotificationCenter.default
+            .publisher(for: .suppressPositionSaves)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.suppressPositionSaves() }
+            .store(in: &cancellables)
+
+        NotificationCenter.default
             .publisher(for: .toggleClickThrough)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.s.isClickThrough.toggle() }
@@ -365,7 +409,11 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
 
         timerStateSink = TimeController.shared.$timerState
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.applyMousePassthrough() }
+            .sink { [weak self] state in
+                guard let self else { return }
+                self.applyMousePassthrough()
+                self.handleTimerStateChange(state)
+            }
 
         s.$windowOpacity
             .receive(on: DispatchQueue.main)
@@ -376,12 +424,20 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] visible in
                 guard let self = self else { return }
-                if visible && self.s.visiblePaneCount > 0 {
+                if visible && (self.s.visiblePaneCount > 0 || self.s.isCollapsed) {
                     self.window?.orderFrontRegardless()
                 } else {
                     self.window?.orderOut(nil)
                 }
                 self.updateClickThroughPanel()
+            }
+            .store(in: &cancellables)
+
+        s.$isCollapsed
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] collapsed in
+                self?.applyCollapsedState(collapsed, animated: true)
             }
             .store(in: &cancellables)
 
@@ -398,7 +454,20 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
 
         s.$isFullScreen
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] fs in self?.applyFullScreen(fs, animate: true) }
+            .sink { [weak self] fs in
+                guard let self else { return }
+                if fs && self.s.isCollapsed {
+                    // A full-screen transparent window with only an orb in it
+                    // would swallow clicks. Wake the bar first, then fill.
+                    self.suppressPositionSaves()
+                    self.s.isCollapsed = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) {
+                        self.applyFullScreen(fs, animate: true)
+                    }
+                } else {
+                    self.applyFullScreen(fs, animate: true)
+                }
+            }
             .store(in: &cancellables)
 
         s.$sizePreset
@@ -458,7 +527,7 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
     // MARK: - Size Presets
 
     func applyPreset(_ preset: SizePreset, animate: Bool) {
-        guard let window = window else { return }
+        guard let window = window, !s.isCollapsed else { return }
 
         if preset == .fullScreen {
             s.isFullScreen = true
@@ -490,6 +559,8 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
                 window.setFrameOrigin(frame.origin)
             }
         }
+        captureStableFrame()
+        captureAnchorFromCurrentFrame()
     }
 
     // MARK: - Pane Layout
@@ -525,6 +596,16 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
 
         let newPanes = s.visiblePaneKinds
         let count = newPanes.count
+
+        // Changing panes or orientation in Settings must not yank the user out
+        // of the resting orb. The full frame is rebuilt when they expand.
+        // Keep the orb present even with zero panes: it is the way back.
+        if s.isCollapsed {
+            lastVisiblePanes = newPanes
+            if s.isVisible { window.orderFrontRegardless() }
+            updateClickThroughPanel()
+            return
+        }
 
         if count == 0 {
             lastVisiblePanes = []
@@ -579,7 +660,149 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
 
         if s.isVisible { window.orderFrontRegardless() }
         savePosition()
+        captureStableFrame()
+        captureAnchorFromCurrentFrame()
         updateClickThroughPanel()
+    }
+
+    // MARK: - Collapse / Expand
+
+    private func handleTimerStateChange(_ state: TimerRunState) {
+        let previous = previousTimerState
+        previousTimerState = state
+        guard s.isCollapsed, state != previous else { return }
+        // Wake for the red "finish what you are doing" window as well as the
+        // break itself. The 15-minute grace period must never happen invisibly.
+        if state == .finished || state == .breakRunning {
+            suppressPositionSaves()
+            s.isCollapsed = false
+        }
+    }
+
+    private func applyCollapsedState(_ collapsed: Bool, animated: Bool) {
+        guard let window = window, !s.isFullScreen else { return }
+        applyMousePassthrough()
+
+        if !collapsed && s.visiblePaneCount == 0 {
+            s.showPrimaryPane = true
+        }
+
+        let referenceFrame = (collapsed ? stableFullFrame : stableOrbFrame) ?? window.frame
+        let anchor = CGPoint(x: anchorX ?? referenceFrame.midX,
+                             y: anchorTop ?? referenceFrame.maxY)
+        let intendedAnchor = anchor
+        let screen = screenContaining(CGPoint(x: anchor.x, y: anchor.y - 1))
+            ?? window.screen ?? NSScreen.main
+
+        let target: NSRect
+        if collapsed {
+            let size = NSSize(width: Self.collapsedDiameter,
+                              height: Self.collapsedDiameter)
+            // Keep the orb's top edge and horizontal centre where the bar's
+            // were. Expanding later reconstructs the exact same bar frame.
+            let origin = NSPoint(x: anchor.x - size.width / 2,
+                                 y: anchor.y - size.height)
+            target = integralOrigin(clampedFrame(NSRect(origin: origin, size: size),
+                                                 on: screen))
+            window.minSize = NSSize(width: 40, height: 40)
+        } else {
+            let size = layoutSize(paneSize, count: max(1, s.visiblePaneCount))
+            let origin = NSPoint(x: anchor.x - size.width / 2,
+                                 y: anchor.y - size.height)
+            target = integralOrigin(clampedFrame(NSRect(origin: origin, size: size),
+                                                 on: screen))
+            window.minSize = s.verticalLayout
+                ? NSSize(width: 56, height: 120)
+                : NSSize(width: 80, height: 30)
+        }
+        PositionLog.write("\(collapsed ? "collapse" : "expand") reference=\(Int(referenceFrame.width))x\(Int(referenceFrame.height))@\(Int(referenceFrame.minX)),\(Int(referenceFrame.minY)) custom=\(Int(s.customWidth))x\(Int(s.customHeight)) panes=\(s.visiblePaneCount) vertical=\(s.verticalLayout) target=\(Int(target.width))x\(Int(target.height))@\(Int(target.minX)),\(Int(target.minY))")
+
+        guard target != window.frame else {
+            updateClickThroughPanel()
+            return
+        }
+
+        isApplyingProgrammaticFrame = true
+        isChangingCollapsedState = true
+        suppressPositionSaves()
+        if animated {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = collapsed ? 0.28 : 0.38
+                context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                window.animator().setFrame(target, display: true)
+            } completionHandler: { [weak self] in
+                guard let self else { return }
+                self.isApplyingProgrammaticFrame = false
+                self.isUserResizing = false
+                self.savePosition(force: true)
+                self.anchorX = intendedAnchor.x
+                self.anchorTop = intendedAnchor.y
+                self.updateClickThroughPanel()
+                self.applyMousePassthrough()
+                // The live-resize notifications can arrive just after the
+                // animation completion. Keep the size guard up until they do.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) { [weak self] in
+                    self?.isChangingCollapsedState = false
+                }
+            }
+        } else {
+            window.setFrame(target, display: true)
+            isApplyingProgrammaticFrame = false
+            isUserResizing = false
+            savePosition(force: true)
+            anchorX = intendedAnchor.x
+            anchorTop = intendedAnchor.y
+            updateClickThroughPanel()
+            applyMousePassthrough()
+            isChangingCollapsedState = false
+        }
+    }
+
+    private func clampedFrame(_ frame: NSRect, on screen: NSScreen?) -> NSRect {
+        guard let screen else { return frame }
+        let vf = screen.visibleFrame
+        var result = frame
+        result.origin.x = clamp(result.origin.x,
+                                low: vf.minX,
+                                high: max(vf.minX, vf.maxX - result.width))
+        result.origin.y = clamp(result.origin.y,
+                                low: vf.minY,
+                                high: max(vf.minY, vf.maxY - result.height))
+        return result
+    }
+
+    private func clamp(_ value: CGFloat, low: CGFloat, high: CGFloat) -> CGFloat {
+        min(max(value, low), high)
+    }
+
+    // AppKit otherwise rounds a fractional origin against the width and the
+    // bar grows by a pixel on every collapse/expand cycle.
+    private func integralOrigin(_ frame: NSRect) -> NSRect {
+        var result = frame
+        result.origin.x = floor(result.origin.x)
+        result.origin.y = floor(result.origin.y)
+        return result
+    }
+
+    private func captureStableFrame() {
+        guard let window = window else { return }
+        if s.isCollapsed {
+            stableOrbFrame = window.frame
+        } else {
+            stableFullFrame = window.frame
+        }
+    }
+
+    func refreshStableFrame() {
+        captureStableFrame()
+        captureAnchorFromCurrentFrame()
+    }
+
+    private func captureAnchorFromCurrentFrame() {
+        guard let window = window else { return }
+        let frame = (s.isCollapsed ? stableOrbFrame : stableFullFrame) ?? window.frame
+        anchorX = frame.midX
+        anchorTop = frame.maxY
     }
 
     private func clampToScreen(_ window: NSWindow) {
@@ -596,7 +819,14 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
     // MARK: - Position Presets
 
     @objc private func handlePositionPreset(_ note: Notification) {
-        if let preset = note.object as? ClockSettings.PositionPreset {
+        guard let preset = note.object as? ClockSettings.PositionPreset else { return }
+        if s.isCollapsed {
+            suppressPositionSaves()
+            s.isCollapsed = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) { [weak self] in
+                self?.moveToPreset(preset)
+            }
+        } else {
             moveToPreset(preset)
         }
     }
@@ -698,6 +928,12 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
     // user's Click-Through preference is not changed.
     private func applyMousePassthrough() {
         guard let window = window else { return }
+        // The orb is the way back. It must stay clickable even when the full
+        // overlay is in click-through mode.
+        if s.isCollapsed {
+            window.ignoresMouseEvents = false
+            return
+        }
         let tc = TimeController.shared
         let interactionRequired = tc.timerState == .finished || tc.isOnBreak
         window.ignoresMouseEvents = s.isClickThrough && !interactionRequired
@@ -715,8 +951,8 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
 
     private func updateClickThroughPanel() {
         guard let window = window, let panel = clickThroughPanel else { return }
-        let shouldShow = s.isVisible && !s.isFullScreen && s.visiblePaneCount > 0
-            && window.isVisible
+        let shouldShow = s.isVisible && !s.isFullScreen && !s.isCollapsed
+            && s.visiblePaneCount > 0 && window.isVisible
         guard shouldShow else {
             panel.orderOut(nil)
             return
@@ -894,6 +1130,10 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
 
         dvdPosition = CGPoint(x: newX, y: newY)
         window.setFrameOrigin(dvdPosition)
+        if s.isCollapsed {
+            captureStableFrame()
+            captureAnchorFromCurrentFrame()
+        }
     }
 
     private func screenContaining(_ point: CGPoint) -> NSScreen? {
@@ -959,6 +1199,8 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
             s.windowScreenOffsetY = origin.y - sf.origin.y
             s.windowScreenName = screen.localizedName
         }
+        captureStableFrame()
+        captureAnchorFromCurrentFrame()
         UserDefaults.standard.synchronize()
     }
 
@@ -970,22 +1212,25 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
         // Programmatic layout changes (pane toggles, vertical switch, wake
         // reflow) must never leak their intermediate frames into the settings.
         guard isUserResizing, !s.isFullScreen,
-              !isUpdatingPaneLayout, !isApplyingProgrammaticFrame else { return }
+              !isUpdatingPaneLayout, !isApplyingProgrammaticFrame,
+              !isChangingCollapsedState, !s.isCollapsed else { return }
         persistPaneSize()
     }
 
     func windowWillStartLiveResize(_ notification: Notification) {
+        guard !isApplyingProgrammaticFrame, !isChangingCollapsedState else { return }
         isUserResizing = true
     }
 
     func windowDidEndLiveResize(_ notification: Notification) {
         isUserResizing = false
-        guard !s.isFullScreen else { return }
+        guard !s.isFullScreen, !s.isCollapsed,
+              !isApplyingProgrammaticFrame, !isChangingCollapsedState else { return }
         persistPaneSize()
     }
 
     private func persistPaneSize() {
-        guard let window = window else { return }
+        guard let window = window, !s.isCollapsed else { return }
         let paneCount = CGFloat(max(1, s.visiblePaneCount))
         if s.verticalLayout {
             // Vertical swaps the role of the two pane dimensions.
@@ -996,6 +1241,8 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
             s.customHeight = Double(window.frame.height)
         }
         if s.sizePreset != .custom { s.sizePreset = .custom }
+        captureStableFrame()
+        captureAnchorFromCurrentFrame()
     }
 
     func windowDidMove(_ notification: Notification) {
@@ -1073,6 +1320,23 @@ class ClockWindow: NSWindow {
         let pane = paneHitArea(at: loc)
         NotificationCenter.default.post(name: .userInteraction, object: nil)
 
+        if ClockSettings.shared.isCollapsed {
+            // One click wakes the clock; a drag still repositions the orb.
+            let startOrigin = frame.origin
+            NotificationCenter.default.post(name: .userDragBegan, object: nil)
+            performDrag(with: event)
+            let dx = frame.origin.x - startOrigin.x
+            let dy = frame.origin.y - startOrigin.y
+            if event.clickCount == 1, dx * dx + dy * dy < 4 {
+                NSHapticFeedbackManager.defaultPerformer.perform(.generic,
+                                                                 performanceTime: .now)
+                NotificationCenter.default.post(name: .suppressPositionSaves,
+                                                object: nil)
+                ClockSettings.shared.isCollapsed = false
+            }
+            return
+        }
+
         if NSScreen.screens.count > 1, screenSwitchRect.contains(loc) {
             if event.clickCount == 1 {
                 pendingSingleClick?.cancel()
@@ -1100,6 +1364,21 @@ class ClockWindow: NSWindow {
                     ClockSettings.shared.verticalLayout ? .rightCenter : .topCenter
                 NotificationCenter.default.post(name: .moveToPreset,
                                                 object: preset)
+            }
+            return
+        }
+
+        if let pane = pane, !ClockSettings.shared.isFullScreen,
+           pane.kind == collapseControlPane,
+           collapseRect(for: pane).contains(loc) {
+            if event.clickCount == 1 {
+                pendingSingleClick?.cancel()
+                pendingSingleClick = nil
+                NSHapticFeedbackManager.defaultPerformer.perform(.generic,
+                                                                 performanceTime: .now)
+                NotificationCenter.default.post(name: .suppressPositionSaves,
+                                                object: nil)
+                ClockSettings.shared.isCollapsed = true
             }
             return
         }
@@ -1214,6 +1493,7 @@ class ClockWindow: NSWindow {
     }
 
     private var centerControlPane: OverlayPaneKind { .primary }
+    private var collapseControlPane: OverlayPaneKind? { paneHitAreas.first?.kind }
 
     private func settingsRect(for pane: PaneHitArea) -> NSRect {
         let size = ClockSettings.shared.verticalLayout ? 14.0 : controlSize
@@ -1221,6 +1501,23 @@ class ClockWindow: NSWindow {
                       y: pane.frame.maxY - controlInset - size,
                       width: size,
                       height: size)
+            .insetBy(dx: -controlHitPadding, dy: -controlHitPadding)
+    }
+
+    private func collapseRect(for pane: PaneHitArea) -> NSRect {
+        let s = ClockSettings.shared
+        if s.verticalLayout {
+            let size: CGFloat = 14
+            return NSRect(x: pane.frame.minX + controlInset,
+                          y: pane.frame.maxY - controlInset - size * 2 - 4,
+                          width: size,
+                          height: size)
+                .insetBy(dx: -controlHitPadding, dy: -controlHitPadding)
+        }
+        return NSRect(x: pane.frame.minX + controlInset + controlSize + 6,
+                      y: pane.frame.maxY - controlInset - controlSize,
+                      width: controlSize,
+                      height: controlSize)
             .insetBy(dx: -controlHitPadding, dy: -controlHitPadding)
     }
 

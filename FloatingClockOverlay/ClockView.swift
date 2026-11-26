@@ -18,21 +18,31 @@ struct ClockView: View {
     private let colorSampleTimer = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        Group {
-            if s.isFullScreen {
-                // Full-screen: clock floats at the chosen alignment point
-                ZStack(alignment: s.clockAlignment.swiftUIAlignment) {
-                    Color.clear
-                    clockCard.padding(24)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                // Normal: card always fills the entire window frame so
-                // dragging any edge to resize also resizes the card.
-                clockCard
+        ZStack {
+            if s.isCollapsed {
+                SleepingOrbView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .transition(.opacity)
+            } else {
+                Group {
+                    if s.isFullScreen {
+                        // Full-screen: clock floats at the chosen alignment point
+                        ZStack(alignment: s.clockAlignment.swiftUIAlignment) {
+                            Color.clear
+                            clockCard.padding(24)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        // Normal: card always fills the entire window frame so
+                        // dragging any edge to resize also resizes the card.
+                        clockCard
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+                .transition(.opacity)
             }
         }
+        .animation(.easeInOut(duration: 0.30), value: s.isCollapsed)
         .onReceive(clockTimer) {
             clockTime = $0
             colonVisible.toggle()
@@ -523,13 +533,21 @@ struct ClockView: View {
 
             // Settings: top-left of the first pane, in both layouts.
             if isFirstPane {
-                VStack {
-                    HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
                         settingsControl(style)
+                        if !s.verticalLayout && !s.isFullScreen {
+                            collapseControl(style)
+                        }
                         Spacer()
+                    }
+                    if s.verticalLayout && !s.isFullScreen {
+                        collapseControl(style)
                     }
                     Spacer()
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity,
+                       alignment: .topLeading)
                 .padding(8)
             }
 
@@ -631,6 +649,19 @@ struct ClockView: View {
             .overlay(Circle().strokeBorder(style.textColor.opacity(0.16), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
             .help("Settings")
+    }
+
+    // Tucks the whole bar into the small sleeping orb.
+    private func collapseControl(_ style: ThemeStyle) -> some View {
+        Image(systemName: "arrow.down.right.and.arrow.up.left")
+            .font(.system(size: s.verticalLayout ? 7 : 8, weight: .semibold))
+            .foregroundStyle(style.textColor.opacity(0.68))
+            .frame(width: s.verticalLayout ? 14 : 16,
+                   height: s.verticalLayout ? 14 : 16)
+            .background(Circle().fill(Color.white.opacity(0.07)))
+            .overlay(Circle().strokeBorder(style.textColor.opacity(0.16), lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
+            .help("Collapse to orb")
     }
 
     // Leaves the break immediately and puts the timer back at its start value.
@@ -883,5 +914,105 @@ struct ClickThroughButtonView: View {
             NotificationCenter.default.post(name: .toggleClickThrough, object: nil)
         }
         .help(s.isClickThrough ? "Let the clock take clicks" : "Let clicks pass through")
+    }
+}
+
+// The collapsed state: a small, fixed-size orb. Only the inner glow breathes;
+// the circle never scales, so it stays quiet in the corner of the eye.
+private struct SleepingOrbView: View {
+    @ObservedObject private var tc = TimeController.shared
+    @State private var isHovering = false
+
+    private var isPulsing: Bool {
+        tc.timerState == .running || tc.timerState == .breakRunning
+    }
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [
+                            NavyClockPalette.surfaceLight,
+                            NavyClockPalette.base,
+                            NavyClockPalette.deep,
+                        ],
+                        center: .center,
+                        startRadius: 0,
+                        endRadius: 38
+                    )
+                )
+
+            if isPulsing {
+                TimelineView(.animation(minimumInterval: 1.0 / 15.0)) { context in
+                    let seconds = context.date.timeIntervalSinceReferenceDate
+                    let phase = seconds.truncatingRemainder(dividingBy: 8.0) / 8.0
+                    let breath = (1 - cos(phase * 2 * .pi)) / 2
+
+                    Circle()
+                        .fill(
+                            RadialGradient(
+                                colors: [
+                                    NavyClockPalette.glow.opacity(0.065 + 0.110 * breath),
+                                    NavyClockPalette.accent.opacity(0.022 + 0.038 * breath),
+                                    .clear,
+                                ],
+                                center: .center,
+                                startRadius: 0,
+                                endRadius: 34
+                            )
+                        )
+                }
+            } else {
+                // Asleep: a fixed, very low inner glow. No pulse at all.
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                NavyClockPalette.glow.opacity(0.105),
+                                NavyClockPalette.accent.opacity(0.030),
+                                .clear,
+                            ],
+                            center: .center,
+                            startRadius: 0,
+                            endRadius: 30
+                        )
+                    )
+            }
+
+            Circle()
+                .fill(NavyClockPalette.surface.opacity(0.92))
+                .frame(width: 18, height: 18)
+                .overlay(
+                    Circle()
+                        .strokeBorder(
+                            NavyClockPalette.rim.opacity(isHovering ? 0.34 : 0.18),
+                            lineWidth: 0.7
+                        )
+                )
+
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                .font(.system(size: 7, weight: .semibold))
+                .foregroundStyle(NavyClockPalette.text.opacity(0.72))
+                .opacity(isHovering ? 1 : 0)
+                .animation(.easeInOut(duration: 0.20), value: isHovering)
+
+            Circle()
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            NavyClockPalette.rim.opacity(0.30),
+                            NavyClockPalette.accent.opacity(0.12),
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.0
+                )
+        }
+        .padding(2)
+        .onHover { isHovering = $0 }
+        .help(isPulsing ? "Timer is running — click to expand"
+                        : "Click to expand")
     }
 }

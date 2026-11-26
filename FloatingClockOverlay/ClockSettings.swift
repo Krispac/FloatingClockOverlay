@@ -21,6 +21,9 @@ final class ClockSettings: ObservableObject {
     @Published var isClickThrough:  Bool
     @Published var showInDock:      Bool
     @Published var launchAtLogin:   Bool
+    // A small, resting orb instead of the full panes. Kept separate from
+    // isVisible: "hidden" and "collapsed" are two different intentions.
+    @Published var isCollapsed:     Bool
 
     // MARK: - Overlay Mode (clock / timer / stopwatch)
     @Published var overlayMode:     OverlayMode
@@ -119,6 +122,7 @@ final class ClockSettings: ObservableObject {
         isClickThrough    = bool("isClickThrough",    default: true)
         showInDock        = bool("showInDock",        default: true)
         launchAtLogin     = bool("launchAtLogin",     default: false)
+        isCollapsed       = bool("isCollapsed",       default: false)
         overlayMode       = OverlayMode(rawValue: str("overlayMode") ?? "") ?? .clock
         selectedTheme     = ClockTheme(rawValue: str("selectedTheme") ?? "") ?? .transparent
         f1Team            = F1Team(rawValue: str("f1Team") ?? "") ?? .ferrari
@@ -291,6 +295,7 @@ final class ClockSettings: ObservableObject {
         $isClickThrough   .dropFirst().sink { d.set($0, forKey: "isClickThrough")    }.store(in: &cancellables)
         $showInDock       .dropFirst().sink { d.set($0, forKey: "showInDock")        }.store(in: &cancellables)
         $launchAtLogin    .dropFirst().sink { d.set($0, forKey: "launchAtLogin")     }.store(in: &cancellables)
+        $isCollapsed      .dropFirst().sink { d.set($0, forKey: "isCollapsed")      }.store(in: &cancellables)
         $overlayMode      .dropFirst().sink { d.set($0.rawValue, forKey: "overlayMode")        }.store(in: &cancellables)
         $selectedTheme    .dropFirst().sink { d.set($0.rawValue, forKey: "selectedTheme")      }.store(in: &cancellables)
         $f1Team           .dropFirst().sink { d.set($0.rawValue, forKey: "f1Team")             }.store(in: &cancellables)
@@ -556,4 +561,5 @@ extension Notification.Name {
     static let switchScreen    = Notification.Name("FloatingClock.switchScreen")
     static let userInteraction = Notification.Name("FloatingClock.userInteraction")
     static let toggleClickThrough = Notification.Name("FloatingClock.toggleClickThrough")
+    static let suppressPositionSaves = Notification.Name("FloatingClock.suppressPositionSaves")
 }

@@ -693,9 +693,9 @@ struct ThemeCard: View {
             }
         case .standby:
             ZStack {
-                LinearGradient(colors: [Color(hex: "09090B"), Color(hex: "030304")],
+                LinearGradient(colors: [Color(hex: "0A1326"), NavyClockPalette.deep],
                                startPoint: .top, endPoint: .bottom)
-                RadialGradient(colors: [Color(hex: "FFB15E").opacity(0.28), .clear],
+                RadialGradient(colors: [NavyClockPalette.glow.opacity(0.26), .clear],
                                center: .center, startRadius: 0, endRadius: 46)
             }
         case .dark:
@@ -731,7 +731,7 @@ struct ThemeCard: View {
         case .weather:        return .white
         case .light:          return Color(white: 0.1)
         case .neon:           return .cyan
-        case .standby:        return Color(hex: "FFF6E8")
+        case .standby:        return NavyClockPalette.text
         case .toyStory:       return Color(hex: "FFD659")
         case .f1:             return Color(hex: "FFCC00")
         case .naruto:         return Color(hex: "F7F7F7")
@@ -746,7 +746,7 @@ struct ThemeCard: View {
     private var neonColor: Color? {
         switch theme {
         case .neon:           return .cyan
-        case .standby:        return Color(hex: "FFAE5A")
+        case .standby:        return NavyClockPalette.accent
         case .toyStory:       return Color(hex: "5CF115")
         case .f1:             return Color(hex: "FF3333")
         case .naruto:         return Color(hex: "53A6FD")

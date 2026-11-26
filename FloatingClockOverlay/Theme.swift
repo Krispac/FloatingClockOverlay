@@ -170,6 +170,20 @@ struct ThemeStyle {
     var glowColor:      Color
 }
 
+// The clock's signature "night" palette: deep navy rather than pure black,
+// with a cool blue glow. Kept in one place so the panes, previews and the
+// sleeping orb cannot drift apart.
+enum NavyClockPalette {
+    static let base    = Color(hex: "050912")
+    static let deep    = Color(hex: "02040A")
+    static let surface = Color(hex: "0A1428")
+    static let surfaceLight = Color(hex: "0F1D38")
+    static let text    = Color(hex: "EAF2FF")
+    static let glow    = Color(hex: "6FA8FF")
+    static let accent  = Color(hex: "5B8DEF")
+    static let rim     = Color(hex: "9DC2FF")
+}
+
 extension ClockTheme {
     func resolved(using s: ClockSettings) -> ThemeStyle {
         let cr = s.cornerRadius
@@ -193,11 +207,11 @@ extension ClockTheme {
 
         case .standby:
             return ThemeStyle(useVibrancy: false, useGlass: false,
-                              bgColor: Color(hex: "050506"), bgOpacity: 0.96,
-                              textColor: Color(hex: "FFF6E8"), cornerRadius: cr,
-                              borderColor: Color(hex: "FFD7A1"), borderOpacity: 0.08,
+                              bgColor: NavyClockPalette.base, bgOpacity: 0.96,
+                              textColor: NavyClockPalette.text, cornerRadius: cr,
+                              borderColor: NavyClockPalette.rim, borderOpacity: 0.08,
                               shadowOpacity: 0,
-                              useNeonGlow: true, glowColor: Color(hex: "FFAE5A"))
+                              useNeonGlow: true, glowColor: NavyClockPalette.accent)
 
         case .dark:
             return ThemeStyle(useVibrancy: false, useGlass: false,
@@ -310,7 +324,7 @@ extension ClockTheme {
 
 // MARK: - StandBy Night Background
 //
-// A near-black pane with a warm ambient glow behind the digits, a soft top
+// A deep navy pane with a cool ambient glow behind the digits, a soft top
 // specular edge and no heavy border. Inspired by iPhone StandBy at night.
 
 struct StandByBackground: View {
@@ -326,8 +340,8 @@ struct StandByBackground: View {
                 .fill(
                     LinearGradient(
                         stops: [
-                            .init(color: Color(hex: "09090B"), location: 0.0),
-                            .init(color: Color(hex: "030304"), location: 1.0),
+                            .init(color: Color(hex: "0A1326"), location: 0.0),
+                            .init(color: NavyClockPalette.deep, location: 1.0),
                         ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -338,8 +352,8 @@ struct StandByBackground: View {
             ForEach(0..<count, id: \.self) { index in
                 RadialGradient(
                     colors: [
-                        Color(hex: "FFB15E").opacity(count == 1 ? 0.20 : 0.17),
-                        Color(hex: "FFB15E").opacity(count == 1 ? 0.05 : 0.04),
+                        NavyClockPalette.glow.opacity(count == 1 ? 0.20 : 0.16),
+                        NavyClockPalette.accent.opacity(count == 1 ? 0.06 : 0.05),
                         .clear,
                     ],
                     center: UnitPoint(x: (Double(index) + 0.5) / Double(count), y: 0.5),
@@ -353,7 +367,7 @@ struct StandByBackground: View {
                 .strokeBorder(
                     LinearGradient(
                         stops: [
-                            .init(color: Color.white.opacity(0.12), location: 0.0),
+                            .init(color: NavyClockPalette.rim.opacity(0.16), location: 0.0),
                             .init(color: Color.white.opacity(0.04), location: 1.0),
                         ],
                         startPoint: .top,

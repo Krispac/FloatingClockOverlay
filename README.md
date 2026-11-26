@@ -99,6 +99,17 @@ Keep the workspace disposable — the source history is the rollback.
 
 Once running the app shows a **clock icon in the menu bar**.
 
+### Sleeping orb
+
+The button next to the settings gear collapses the bar into a small navy orb.
+The orb keeps its size and only its inner glow breathes, and only while the
+timer is running; with no timer it rests completely still. Click the orb to
+wake the full bar, or drag it to move the clock without expanding it.
+
+If the timer reaches zero, or a break starts, the bar expands by itself so the
+break prompt cannot be missed. The expanded/collapsed state and the position
+of either form survive a relaunch and a display wake.
+
 ### Click-through mode
 
 | State | Behaviour |
