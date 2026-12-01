@@ -22,6 +22,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var stopwatchModeItem: NSMenuItem?
     private var verticalLayoutItem: NSMenuItem?
     private var centerTopItem:      NSMenuItem?
+    private var switchScreenItem:   NSMenuItem?
+    private var collapseItem:       NSMenuItem?
 
     // MARK: - Lifecycle
 
@@ -53,6 +55,18 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self, selector: #selector(openSettings),
             name: .openSettings, object: nil
         )
+
+        // The in-overlay menu button reuses the menu-bar menu, so every global
+        // action stays labelled and reachable even when macOS hides the extra.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(showQuickMenu),
+            name: .showQuickMenu, object: nil
+        )
+    }
+
+    @objc private func showQuickMenu() {
+        guard let menu = statusItem?.menu else { return }
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -143,13 +157,27 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         verticalLayoutItem = vertical
         menu.addItem(vertical)
 
+        let screen = NSMenuItem(title: NSLocalizedString("Move to Other Display", comment: ""),
+                                action: #selector(moveToOtherDisplay), keyEquivalent: "")
+        screen.target = self
+        switchScreenItem = screen
+        menu.addItem(screen)
+
+        let collapse = NSMenuItem(title: NSLocalizedString("Collapse to Orb", comment: ""),
+                                  action: #selector(collapseToOrb), keyEquivalent: "")
+        collapse.target = self
+        collapseItem = collapse
+        menu.addItem(collapse)
+
         let modeItem = NSMenuItem(title: NSLocalizedString("Mode", comment: ""), action: nil, keyEquivalent: "")
         modeItem.submenu = buildModeMenu()
         menu.addItem(modeItem)
         menu.addItem(.separator())
 
-        menu.addItem(NSMenuItem(title: NSLocalizedString("Open Settings", comment: ""),
-                                action: #selector(openSettings), keyEquivalent: ","))
+        let settings = NSMenuItem(title: NSLocalizedString("Open Settings", comment: ""),
+                                  action: #selector(openSettings), keyEquivalent: ",")
+        settings.target = self
+        menu.addItem(settings)
 
         let loginItem = NSMenuItem(title: NSLocalizedString("Launch at Login", comment: ""),
                                    action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
@@ -158,8 +186,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         // ── The ONLY real quit path ───────────────────────────────────────
-        menu.addItem(NSMenuItem(title: NSLocalizedString("Quit Floating Clock Overlay", comment: ""),
-                                action: #selector(quitApp), keyEquivalent: "q"))
+        let quit = NSMenuItem(title: NSLocalizedString("Quit Floating Clock Overlay", comment: ""),
+                              action: #selector(quitApp), keyEquivalent: "q")
+        quit.target = self
+        menu.addItem(quit)
 
         statusItem?.menu = menu
     }
@@ -194,6 +224,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         centerTopItem?.title = s.verticalLayout
             ? NSLocalizedString("Center at Right", comment: "")
             : NSLocalizedString("Center at Top", comment: "")
+        switchScreenItem?.isHidden = NSScreen.screens.count <= 1
+        collapseItem?.title = s.isCollapsed
+            ? NSLocalizedString("Expand Clock", comment: "")
+            : NSLocalizedString("Collapse to Orb", comment: "")
     }
 
     // MARK: - Menu Actions
@@ -222,6 +256,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NotificationCenter.default.post(name: .moveToPreset, object: preset)
     }
     @objc private func toggleClickThrough()  { ClockSettings.shared.isClickThrough.toggle() }
+
+    @objc private func moveToOtherDisplay() {
+        NotificationCenter.default.post(name: .switchScreen, object: nil)
+    }
+
+    @objc private func collapseToOrb() {
+        let s = ClockSettings.shared
+        s.isCollapsed.toggle()
+        if !s.isCollapsed { s.isVisible = true }
+    }
 
     // Returns to the three-pane horizontal layout the user actually uses.
     @objc private func restoreStandardLayout() {
@@ -345,4 +389,3 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 }
-

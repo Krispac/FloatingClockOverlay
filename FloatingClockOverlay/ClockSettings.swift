@@ -562,4 +562,5 @@ extension Notification.Name {
     static let userInteraction = Notification.Name("FloatingClock.userInteraction")
     static let toggleClickThrough = Notification.Name("FloatingClock.toggleClickThrough")
     static let suppressPositionSaves = Notification.Name("FloatingClock.suppressPositionSaves")
+    static let showQuickMenu    = Notification.Name("FloatingClock.showQuickMenu")
 }

@@ -158,18 +158,6 @@ struct ClockView: View {
                 .allowsHitTesting(false)
             }
 
-            if NSScreen.screens.count > 1 {
-                VStack {
-                    Spacer()
-                    HStack {
-                        switchScreenControl(style)
-                        Spacer()
-                    }
-                }
-                .padding(8)
-                .allowsHitTesting(false)
-            }
-
             borderLayer(style)
         }
         // Tell the sampler where the card actually sits inside the window; in
@@ -308,9 +296,9 @@ struct ClockView: View {
         }
     }
 
-    // One grid for every vertical pane: a top band for the close button, the
-    // value in the middle, the small label, and a bottom band for reset/start.
-    // Label and bottom button share the centre axis.
+    // One grid for every vertical pane: a top breathing band for the overlay
+    // controls, the value in the middle, the small label, and a bottom band
+    // for reset/start. Label and bottom button share the centre axis.
     private func verticalPaneShell<Content: View>(label: String, style: ThemeStyle,
                                                   @ViewBuilder content: () -> Content) -> some View {
         VStack(spacing: 2) {
@@ -511,54 +499,41 @@ struct ClockView: View {
                               isFirstPane: Bool = false) -> some View {
         let showsBottomRight = pane.kind == .workTime
             || (pane.kind == .primary && s.overlayMode != .clock)
-        // The screen-switch button lives in the window's bottom-left corner, so
-        // the layout switch steps aside when that button is on screen.
-        let layoutLeading: CGFloat = isFirstPane && NSScreen.screens.count > 1 ? 30 : 8
         // One action in the row is centred; two actions split left and right.
         let soloBottom = s.verticalLayout && (
             pane.kind == .workTime ||
             (pane.kind == .primary && s.overlayMode == .clock) ||
             (pane.kind == .clock && NSScreen.screens.count <= 1))
+        // In the tall strip the top-right corner is the first pane; in the wide
+        // bar it is the last one.
+        let hostsCollapse = s.verticalLayout ? isFirstPane : isLastPane
 
         return ZStack {
-            // The vertical strip is only 64 points wide. Four 14–16 point
-            // controls cannot share one row without covering each other, so
-            // the two window actions use a second row on the right.
-            if s.verticalLayout {
-                VStack(alignment: .trailing, spacing: 4) {
-                    closeControl(style)
-                    if isFirstPane && !s.isFullScreen {
-                        collapseControl(style)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity,
-                       alignment: .topTrailing)
-                .padding(8)
-            } else {
+            // Two controls, one row, both layouts. Everything else lives in
+            // the labelled quick menu so a narrow strip never turns into a
+            // pile of unreadable glyphs.
+            if isFirstPane {
                 VStack {
                     HStack(spacing: 4) {
-                        Spacer()
-                        if isFirstPane && !s.isFullScreen {
+                        menuControl(style)
+                        Spacer(minLength: 0)
+                        if hostsCollapse && !s.isFullScreen {
                             collapseControl(style)
                         }
-                        closeControl(style)
                     }
                     Spacer()
                 }
                 .padding(8)
             }
 
-            // Settings: top-left of the first pane, in both layouts. In the
-            // vertical strip the layout switch sits immediately beneath it.
-            if isFirstPane {
-                VStack(alignment: .leading, spacing: 4) {
-                    settingsControl(style)
-                    if s.verticalLayout && !s.isFullScreen {
-                        layoutControl(style)
+            if !isFirstPane && hostsCollapse && !s.isFullScreen {
+                VStack {
+                    HStack {
+                        Spacer(minLength: 0)
+                        collapseControl(style)
                     }
+                    Spacer()
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity,
-                       alignment: .topLeading)
                 .padding(8)
             }
 
@@ -566,11 +541,10 @@ struct ClockView: View {
                 VStack {
                     Spacer()
                     HStack(spacing: 6) {
-                        if isFirstPane { layoutControl(style) }
                         if pane.kind == .primary { centerControl(style) }
                         Spacer()
                     }
-                    .padding(.leading, layoutLeading)
+                    .padding(.leading, 8)
                     .padding(.bottom, 8)
                 }
             } else if pane.kind == .primary && s.visiblePaneCount > 1 {
@@ -615,12 +589,6 @@ struct ClockView: View {
         }
     }
 
-    private func closeControl(_ style: ThemeStyle) -> some View {
-        OverlayIconControl(symbol: "xmark", style: style,
-                           size: 10, weight: .bold)
-            .help("Close pane")
-    }
-
     @ViewBuilder
     private func bottomControl(_ pane: Pane, _ style: ThemeStyle) -> some View {
         if pane.kind == .workTime && !s.workStartManual {
@@ -642,10 +610,11 @@ struct ClockView: View {
             .help(s.verticalLayout ? "Center at right" : "Center at top")
     }
 
-    // Settings stay reachable even when the system hides the menu bar icon.
-    private func settingsControl(_ style: ThemeStyle) -> some View {
-        OverlayIconControl(symbol: "gearshape", style: style, size: 10)
-            .help("Settings")
+    // Opens the same labelled menu as the menu-bar icon, so every global action
+    // stays reachable even when macOS hides the extra.
+    private func menuControl(_ style: ThemeStyle) -> some View {
+        OverlayIconControl(symbol: "ellipsis", style: style, size: 11)
+            .help("Menu")
     }
 
     // Tucks the whole bar into the small sleeping orb.
@@ -661,17 +630,6 @@ struct ClockView: View {
             .help("End break")
     }
 
-    // Switches between the horizontal bar and the vertical strip without
-    // digging through the menu bar.
-    private func layoutControl(_ style: ThemeStyle) -> some View {
-        OverlayIconControl(
-            symbol: s.verticalLayout ? "rectangle" : "rectangle.portrait",
-            style: style,
-            size: 10
-        )
-            .help(s.verticalLayout ? "Horizontal layout" : "Vertical layout")
-    }
-
     private func resetControl(_ style: ThemeStyle) -> some View {
         OverlayIconControl(symbol: "arrow.counterclockwise", style: style, size: 10)
             .help("Reset")
@@ -681,11 +639,6 @@ struct ClockView: View {
         OverlayIconControl(symbol: "play.fill", style: style,
                            size: 9, weight: .bold, active: true)
             .help("Start work time now")
-    }
-
-    private func switchScreenControl(_ style: ThemeStyle) -> some View {
-        OverlayIconControl(symbol: "rectangle.on.rectangle", style: style, size: 10)
-            .help("Move to the other display")
     }
 
     // MARK: - Border
@@ -869,14 +822,12 @@ private struct OverlayIconControl: View {
     var body: some View {
         Image(systemName: symbol)
             .font(.system(size: size, weight: weight))
-            .foregroundStyle(style.textColor.opacity(active ? 1.0 : 0.90))
-            .frame(width: 16, height: 16)
-            .background(Circle().fill(Color.white.opacity(active ? 0.16 : 0.12)))
-            .overlay(Circle().strokeBorder(
-                style.textColor.opacity(active ? 0.34 : 0.24),
-                lineWidth: 0.6
-            ))
-            .shadow(color: .black.opacity(0.30), radius: 1, y: 0.5)
+            .foregroundStyle(style.textColor.opacity(active ? 0.98 : 0.72))
+            .frame(width: 18, height: 18)
+            .background(
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(Color.white.opacity(active ? 0.15 : 0.055))
+            )
     }
 }
 
@@ -891,7 +842,7 @@ struct ClickThroughButtonView: View {
         OverlayIconControl(symbol: symbol, style: style,
                            size: 10, weight: .semibold,
                            active: s.isClickThrough)
-        .padding(6)
+        .padding(4)
         .contentShape(Rectangle())
         .onTapGesture {
             NotificationCenter.default.post(name: .toggleClickThrough, object: nil)

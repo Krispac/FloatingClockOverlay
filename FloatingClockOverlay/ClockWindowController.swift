@@ -1314,7 +1314,7 @@ class ClockWindow: NSWindow {
     private var orbDragStartOrigin: NSPoint?
     private var orbDragStartMouse: NSPoint?
     private var orbDragMoved = false
-    private let controlSize: CGFloat = 16
+    private let controlSize: CGFloat = 18
     private let controlInset: CGFloat = 8
     private let controlHitPadding: CGFloat = 4
 
@@ -1337,24 +1337,6 @@ class ClockWindow: NSWindow {
             orbDragStartOrigin = frame.origin
             orbDragStartMouse = NSEvent.mouseLocation
             orbDragMoved = false
-            return
-        }
-
-        if NSScreen.screens.count > 1, screenSwitchRect.contains(loc) {
-            if event.clickCount == 1 {
-                pendingSingleClick?.cancel()
-                pendingSingleClick = nil
-                NotificationCenter.default.post(name: .switchScreen, object: nil)
-            }
-            return
-        }
-
-        if let pane = pane, closeRect(for: pane).contains(loc) {
-            if event.clickCount == 1 {
-                pendingSingleClick?.cancel()
-                pendingSingleClick = nil
-                closePane(pane)
-            }
             return
         }
 
@@ -1389,20 +1371,11 @@ class ClockWindow: NSWindow {
             return
         }
 
-        if let pane = pane, pane.kind == settingsControlPane, settingsRect(for: pane).contains(loc) {
+        if let pane = pane, pane.kind == menuControlPane, menuRect(for: pane).contains(loc) {
             if event.clickCount == 1 {
                 pendingSingleClick?.cancel()
                 pendingSingleClick = nil
-                NotificationCenter.default.post(name: .openSettings, object: nil)
-            }
-            return
-        }
-
-        if let pane = pane, pane.kind == layoutControlPane, layoutRect(for: pane).contains(loc) {
-            if event.clickCount == 1 {
-                pendingSingleClick?.cancel()
-                pendingSingleClick = nil
-                ClockSettings.shared.verticalLayout.toggle()
+                NotificationCenter.default.post(name: .showQuickMenu, object: nil)
             }
             return
         }
@@ -1514,34 +1487,18 @@ class ClockWindow: NSWindow {
         paneHitAreas.first { $0.frame.contains(point) }
     }
 
-    private func closeRect(for pane: PaneHitArea) -> NSRect {
-        NSRect(x: pane.frame.maxX - controlInset - controlSize,
-               y: pane.frame.maxY - controlInset - controlSize,
-               width: controlSize,
-               height: controlSize)
-            .insetBy(dx: -controlHitPadding, dy: -controlHitPadding)
-    }
-
-    private var screenSwitchRect: NSRect {
-        NSRect(x: controlInset, y: controlInset, width: controlSize, height: controlSize)
-            .insetBy(dx: -controlHitPadding, dy: -controlHitPadding)
-    }
-
-    // Which pane hosts the small controls. The first pane carries settings and
-    // the vertical layout switch in its top-left column; the horizontal layout
-    // switch sits bottom-left. The middle pane carries the centre action.
-    private var settingsControlPane: OverlayPaneKind? {
-        paneHitAreas.first?.kind
-    }
-
-    private var layoutControlPane: OverlayPaneKind? {
+    // Which pane hosts the small controls. The first pane carries the menu and
+    // the collapse action at the top edge; the middle pane carries centre.
+    private var menuControlPane: OverlayPaneKind? {
         paneHitAreas.first?.kind
     }
 
     private var centerControlPane: OverlayPaneKind { .primary }
-    private var collapseControlPane: OverlayPaneKind? { paneHitAreas.first?.kind }
+    private var collapseControlPane: OverlayPaneKind? {
+        ClockSettings.shared.verticalLayout ? paneHitAreas.first?.kind : paneHitAreas.last?.kind
+    }
 
-    private func settingsRect(for pane: PaneHitArea) -> NSRect {
+    private func menuRect(for pane: PaneHitArea) -> NSRect {
         let size = controlSize
         return NSRect(x: pane.frame.minX + controlInset,
                       y: pane.frame.maxY - controlInset - size,
@@ -1551,38 +1508,11 @@ class ClockWindow: NSWindow {
     }
 
     private func collapseRect(for pane: PaneHitArea) -> NSRect {
-        let s = ClockSettings.shared
         let size = controlSize
-        let gap: CGFloat = s.verticalLayout ? 4 : 6
-        // In the narrow strip the close action is on the first row and
-        // collapse sits directly beneath it. In the wide bar they share one row.
-        let x = s.verticalLayout
-            ? pane.frame.maxX - controlInset - size
-            : pane.frame.maxX - controlInset - controlSize - gap - size
-        let y = s.verticalLayout
-            ? pane.frame.maxY - controlInset - controlSize - gap - size
-            : pane.frame.maxY - controlInset - controlSize + (controlSize - size) / 2
-        return NSRect(x: x, y: y,
+        return NSRect(x: pane.frame.maxX - controlInset - size,
+                      y: pane.frame.maxY - controlInset - size,
                       width: size,
                       height: size)
-            .insetBy(dx: -controlHitPadding, dy: -controlHitPadding)
-    }
-
-    private func layoutRect(for pane: PaneHitArea) -> NSRect {
-        let s = ClockSettings.shared
-        if s.verticalLayout {
-            let size = controlSize
-            return NSRect(x: pane.frame.minX + controlInset,
-                          y: pane.frame.maxY - controlInset - size - 4 - size,
-                          width: size,
-                          height: size)
-                .insetBy(dx: -controlHitPadding, dy: -controlHitPadding)
-        }
-        let extra: CGFloat = NSScreen.screens.count > 1 ? controlSize + 6 : 0
-        return NSRect(x: pane.frame.minX + controlInset + extra,
-                      y: pane.frame.minY + controlInset,
-                      width: controlSize,
-                      height: controlSize)
             .insetBy(dx: -controlHitPadding, dy: -controlHitPadding)
     }
 
@@ -1652,18 +1582,6 @@ class ClockWindow: NSWindow {
         pendingSingleClick = work
         DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval,
                                       execute: work)
-    }
-
-    private func closePane(_ pane: PaneHitArea) {
-        let settings = ClockSettings.shared
-        switch pane.kind {
-        case .workTime:
-            settings.showWorkTimePane = false
-        case .primary:
-            settings.showPrimaryPane = false
-        case .clock:
-            settings.showClockCompanion = false
-        }
     }
 
     private func toggleTimerOrStopwatch() {

@@ -101,10 +101,13 @@ Once running the app shows a **clock icon in the menu bar**.
 
 ### Sleeping orb
 
-The minus button collapses the bar into a fixed 64 × 64 navy orb. In the
-vertical strip, the close button is in the top-right corner and the collapse
-button sits directly below it; settings and the layout switch form the
-top-left column. The click-through eye stays inside the bottom-right corner.
+The minus button collapses the bar into a fixed 64 × 64 navy orb. In the wide
+bar it sits in the far top-right corner; in the vertical strip it is the
+top-right control of the first pane. The other top control opens the quick
+menu, which mirrors the menu-bar menu with labels for layout, display,
+centring, click-through and settings. Individual panes are configured in
+Settings, not closed from the overlay. The click-through eye stays inside the
+bottom-right corner.
 
 The orb keeps its size and only its inner light breathes, and only while the
 timer is active (running or waiting for a break) or a break is running; when
