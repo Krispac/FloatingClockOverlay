@@ -748,7 +748,6 @@ struct ThemeCard: View {
     private var neonColor: Color? {
         switch theme {
         case .neon:           return .cyan
-        case .standby:        return NavyClockPalette.accent
         case .toyStory:       return Color(hex: "5CF115")
         case .f1:             return Color(hex: "FF3333")
         case .naruto:         return Color(hex: "53A6FD")
