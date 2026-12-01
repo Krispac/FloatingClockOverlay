@@ -106,10 +106,11 @@ vertical strip, the close button is in the top-right corner and the collapse
 button sits directly below it; settings and the layout switch form the
 top-left column. The click-through eye stays inside the bottom-right corner.
 
-The orb keeps its size and only its inner glow breathes, and only while the
-timer or break is running; with no timer it rests completely still. A click
-without movement wakes the full bar. A drag of at least 3 points moves the orb
-without expanding it.
+The orb keeps its size and only its inner light breathes, and only while the
+timer is active (running or waiting for a break) or a break is running; when
+idle or paused it rests completely still. The centre is light rather than an
+opaque button. A click without movement wakes the full bar. A drag of at least
+3 points moves the orb without expanding it.
 
 If the timer reaches zero, or a break starts, the bar expands by itself so the
 break prompt cannot be missed. The expanded/collapsed state and the position

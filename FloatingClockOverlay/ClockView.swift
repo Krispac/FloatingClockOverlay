@@ -616,13 +616,9 @@ struct ClockView: View {
     }
 
     private func closeControl(_ style: ThemeStyle) -> some View {
-        Image(systemName: "xmark")
-            .font(.system(size: 8, weight: .bold))
-            .foregroundStyle(style.textColor.opacity(0.68))
-            .frame(width: 16, height: 16)
-            .background(Circle().fill(Color.white.opacity(0.07)))
-            .overlay(Circle().strokeBorder(style.textColor.opacity(0.16), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
+        OverlayIconControl(symbol: "xmark", style: style,
+                           size: 10, weight: .bold)
+            .help("Close pane")
     }
 
     @ViewBuilder
@@ -638,94 +634,58 @@ struct ClockView: View {
 
     // Snaps the bar to the top edge of its screen, centred horizontally.
     private func centerControl(_ style: ThemeStyle) -> some View {
-        Image(systemName: s.verticalLayout ? "arrow.right.to.line" : "arrow.up.to.line")
-            .font(.system(size: 8, weight: .semibold))
-            .foregroundStyle(style.textColor.opacity(0.68))
-            .frame(width: 16, height: 16)
-            .background(Circle().fill(Color.white.opacity(0.07)))
-            .overlay(Circle().strokeBorder(style.textColor.opacity(0.16), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
+        OverlayIconControl(
+            symbol: s.verticalLayout ? "arrow.right.to.line" : "arrow.up.to.line",
+            style: style,
+            size: 10
+        )
             .help(s.verticalLayout ? "Center at right" : "Center at top")
     }
 
     // Settings stay reachable even when the system hides the menu bar icon.
     private func settingsControl(_ style: ThemeStyle) -> some View {
-        Image(systemName: "gearshape")
-            .font(.system(size: 8, weight: .semibold))
-            .foregroundStyle(style.textColor.opacity(0.68))
-            .frame(width: 16, height: 16)
-            .background(Circle().fill(Color.white.opacity(0.07)))
-            .overlay(Circle().strokeBorder(style.textColor.opacity(0.16), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
+        OverlayIconControl(symbol: "gearshape", style: style, size: 10)
             .help("Settings")
     }
 
     // Tucks the whole bar into the small sleeping orb.
     private func collapseControl(_ style: ThemeStyle) -> some View {
-        Image(systemName: "minus")
-            .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(style.textColor.opacity(0.68))
-            .frame(width: 16, height: 16)
-            .background(Circle().fill(Color.white.opacity(0.07)))
-            .overlay(Circle().strokeBorder(style.textColor.opacity(0.16), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
+        OverlayIconControl(symbol: "minus", style: style, size: 11)
             .help("Collapse to sleeping orb")
     }
 
     // Leaves the break immediately and puts the timer back at its start value.
     private func breakEndControl(_ style: ThemeStyle) -> some View {
-        Image(systemName: "forward.end.fill")
-            .font(.system(size: 7, weight: .bold))
-            .foregroundStyle(style.textColor.opacity(0.74))
-            .frame(width: 16, height: 16)
-            .background(Circle().fill(Color.white.opacity(0.09)))
-            .overlay(Circle().strokeBorder(style.textColor.opacity(0.20), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
+        OverlayIconControl(symbol: "forward.end.fill", style: style,
+                           size: 9, weight: .bold, active: true)
             .help("End break")
     }
 
     // Switches between the horizontal bar and the vertical strip without
     // digging through the menu bar.
     private func layoutControl(_ style: ThemeStyle) -> some View {
-        Image(systemName: s.verticalLayout ? "rectangle" : "rectangle.portrait")
-            .font(.system(size: 8, weight: .semibold))
-            .foregroundStyle(style.textColor.opacity(0.68))
-            .frame(width: 16, height: 16)
-            .background(Circle().fill(Color.white.opacity(0.07)))
-            .overlay(Circle().strokeBorder(style.textColor.opacity(0.16), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
+        OverlayIconControl(
+            symbol: s.verticalLayout ? "rectangle" : "rectangle.portrait",
+            style: style,
+            size: 10
+        )
             .help(s.verticalLayout ? "Horizontal layout" : "Vertical layout")
     }
 
     private func resetControl(_ style: ThemeStyle) -> some View {
-        Image(systemName: "arrow.counterclockwise")
-            .font(.system(size: 8, weight: .semibold))
-            .foregroundStyle(style.textColor.opacity(0.68))
-            .frame(width: 16, height: 16)
-            .background(Circle().fill(Color.white.opacity(0.07)))
-            .overlay(Circle().strokeBorder(style.textColor.opacity(0.16), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
+        OverlayIconControl(symbol: "arrow.counterclockwise", style: style, size: 10)
+            .help("Reset")
     }
 
     private func startNowControl(_ style: ThemeStyle) -> some View {
-        Image(systemName: "play.fill")
-            .font(.system(size: 7, weight: .bold))
-            .foregroundStyle(style.textColor.opacity(0.78))
-            .frame(width: 16, height: 16)
-            .background(Circle().fill(Color.white.opacity(0.09)))
-            .overlay(Circle().strokeBorder(style.textColor.opacity(0.20), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
+        OverlayIconControl(symbol: "play.fill", style: style,
+                           size: 9, weight: .bold, active: true)
             .help("Start work time now")
     }
 
     private func switchScreenControl(_ style: ThemeStyle) -> some View {
-        Image(systemName: "rectangle.on.rectangle")
-            .font(.system(size: 8, weight: .semibold))
-            .foregroundStyle(style.textColor.opacity(0.68))
-            .frame(width: 16, height: 16)
-            .background(Circle().fill(Color.white.opacity(0.07)))
-            .overlay(Circle().strokeBorder(style.textColor.opacity(0.16), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
+        OverlayIconControl(symbol: "rectangle.on.rectangle", style: style, size: 10)
+            .help("Move to the other display")
     }
 
     // MARK: - Border
@@ -896,6 +856,30 @@ private struct WindowReader: NSViewRepresentable {
     }
 }
 
+// Shared chrome for the tiny overlay actions. The glyphs need a little more
+// size and contrast than the old 7–8 pt/68% version, especially on a wide
+// monitor where the strip is viewed from a distance.
+private struct OverlayIconControl: View {
+    let symbol: String
+    let style: ThemeStyle
+    var size: CGFloat = 10
+    var weight: Font.Weight = .semibold
+    var active = false
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size, weight: weight))
+            .foregroundStyle(style.textColor.opacity(active ? 1.0 : 0.90))
+            .frame(width: 16, height: 16)
+            .background(Circle().fill(Color.white.opacity(active ? 0.16 : 0.12)))
+            .overlay(Circle().strokeBorder(
+                style.textColor.opacity(active ? 0.34 : 0.24),
+                lineWidth: 0.6
+            ))
+            .shadow(color: .black.opacity(0.30), radius: 1, y: 0.5)
+    }
+}
+
 // Lives in its own tiny non-activating panel so it stays clickable even when
 // the clock itself is in click-through mode.
 struct ClickThroughButtonView: View {
@@ -904,18 +888,9 @@ struct ClickThroughButtonView: View {
     var body: some View {
         let style = s.selectedTheme.resolved(using: s)
         let symbol = s.isClickThrough ? "eye.slash" : "eye"
-        let tint = style.textColor
-
-        ZStack {
-            Circle()
-                .fill(Color.white.opacity(0.07))
-            Circle()
-                .strokeBorder(tint.opacity(0.16), lineWidth: 0.5)
-            Image(systemName: symbol)
-                .font(.system(size: 8, weight: .semibold))
-                .foregroundStyle(tint.opacity(0.68))
-        }
-        .frame(width: 16, height: 16)
+        OverlayIconControl(symbol: symbol, style: style,
+                           size: 10, weight: .semibold,
+                           active: s.isClickThrough)
         .padding(6)
         .contentShape(Rectangle())
         .onTapGesture {
@@ -925,109 +900,106 @@ struct ClickThroughButtonView: View {
     }
 }
 
-// The collapsed state: a small, fixed-size orb. Only the inner glow breathes;
-// the circle never scales, so it stays quiet in the corner of the eye.
+// The collapsed state: a small, fixed-size orb. The sphere itself remains
+// static; only the light inside breathes. There is deliberately no opaque
+// centre dot, so it reads as a soft light rather than a dark button.
 private struct SleepingOrbView: View {
     @ObservedObject private var tc = TimeController.shared
     @State private var isHovering = false
 
     private var isPulsing: Bool {
-        tc.timerState == .running || tc.timerState == .breakRunning
+        switch tc.timerState {
+        case .running, .breakRunning, .finished:
+            return true
+        default:
+            return false
+        }
     }
 
     var body: some View {
-        ZStack {
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [
-                            NavyClockPalette.surfaceLight,
-                            NavyClockPalette.base,
-                            NavyClockPalette.deep,
-                        ],
-                        center: .center,
-                        startRadius: 0,
-                        endRadius: 38
-                    )
-                )
+        TimelineView(.animation(minimumInterval: isPulsing ? 1.0 / 20.0 : 1.0)) { context in
+            let breath = isPulsing ? pulse(at: context.date) : 0
 
-            if isPulsing {
-                TimelineView(.animation(minimumInterval: 1.0 / 15.0)) { context in
-                    let seconds = context.date.timeIntervalSinceReferenceDate
-                    let phase = seconds.truncatingRemainder(dividingBy: 8.0) / 8.0
-                    let breath = (1 - cos(phase * 2 * .pi)) / 2
-
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                colors: [
-                                    NavyClockPalette.glow.opacity(0.18 + 0.24 * breath),
-                                    NavyClockPalette.accent.opacity(0.05 + 0.09 * breath),
-                                    .clear,
-                                ],
-                                center: .center,
-                                startRadius: 0,
-                                endRadius: 34
-                            )
-                        )
-                        .overlay(
-                            Circle()
-                                .strokeBorder(
-                                    NavyClockPalette.glow.opacity(0.12 + 0.30 * breath),
-                                    lineWidth: 0.8
-                                )
-                        )
-                }
-            } else {
-                // Asleep: a fixed, very low inner glow. No pulse at all.
+            ZStack {
                 Circle()
                     .fill(
                         RadialGradient(
                             colors: [
-                                NavyClockPalette.glow.opacity(0.12),
-                                NavyClockPalette.accent.opacity(0.035),
+                                NavyClockPalette.surfaceLight,
+                                NavyClockPalette.surface,
+                                NavyClockPalette.deep,
+                            ],
+                            center: UnitPoint(x: 0.38, y: 0.30),
+                            startRadius: 1,
+                            endRadius: 42
+                        )
+                    )
+
+                // Broad, very soft ambient light. It is always faintly present
+                // and breathes only while the timer is active.
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                NavyClockPalette.glow.opacity(0.06 + 0.24 * breath),
+                                NavyClockPalette.accent.opacity(0.02 + 0.10 * breath),
+                                .clear,
+                            ],
+                            center: .center,
+                            startRadius: 2,
+                            endRadius: 35
+                        )
+                    )
+                    .blendMode(.plusLighter)
+
+                // Warm centre of the light, not a separate dark circle.
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                NavyClockPalette.glow.opacity(0.10 + 0.36 * breath),
+                                NavyClockPalette.accent.opacity(0.03 + 0.16 * breath),
                                 .clear,
                             ],
                             center: .center,
                             startRadius: 0,
-                            endRadius: 30
+                            endRadius: 24
                         )
                     )
+                    .blendMode(.plusLighter)
+
+                Circle()
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                NavyClockPalette.rim.opacity(0.28 + 0.18 * breath),
+                                NavyClockPalette.accent.opacity(0.10 + 0.12 * breath),
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1.0
+                    )
+
+                if isHovering {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(NavyClockPalette.text.opacity(0.72))
+                        .transition(.opacity)
+                }
             }
-
-            Circle()
-                .fill(NavyClockPalette.surface.opacity(0.92))
-                .frame(width: 18, height: 18)
-                .overlay(
-                    Circle()
-                        .strokeBorder(
-                            NavyClockPalette.rim.opacity(isHovering ? 0.34 : 0.18),
-                            lineWidth: 0.7
-                        )
-                )
-
-            Image(systemName: "arrow.up.left.and.arrow.down.right")
-                .font(.system(size: 7, weight: .semibold))
-                .foregroundStyle(NavyClockPalette.text.opacity(0.72))
-                .opacity(isHovering ? 1 : 0)
-                .animation(.easeInOut(duration: 0.20), value: isHovering)
-
-            Circle()
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [
-                            NavyClockPalette.rim.opacity(0.30),
-                            NavyClockPalette.accent.opacity(0.12),
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1.0
-                )
+            .clipShape(Circle())
         }
         .padding(2)
-        .onHover { isHovering = $0 }
-        .help(isPulsing ? "Timer is running — click to expand"
-                        : "Click to expand")
+        .onHover { hovering in
+            withAnimation(.easeInOut(duration: 0.18)) { isHovering = hovering }
+        }
+        .help(isPulsing ? "Timer is active — click to expand" : "Click to expand")
+    }
+
+    private func pulse(at date: Date) -> Double {
+        let seconds = date.timeIntervalSinceReferenceDate
+        let phase = seconds.truncatingRemainder(dividingBy: 8.0) / 8.0
+        return (1 - cos(phase * 2 * .pi)) / 2
     }
 }

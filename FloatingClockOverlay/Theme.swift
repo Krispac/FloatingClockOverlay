@@ -174,16 +174,16 @@ struct ThemeStyle {
 // with a cool blue glow. Kept in one place so the panes, previews and the
 // sleeping orb cannot drift apart.
 enum NavyClockPalette {
-    static let backgroundTop    = Color(hex: "2E6DA8")
-    static let backgroundBottom = Color(hex: "164675")
-    static let base             = Color(hex: "1C5186")
-    static let deep             = Color(hex: "0B2B52")
-    static let surface          = Color(hex: "205586")
-    static let surfaceLight     = Color(hex: "3578B0")
-    static let text             = Color(hex: "F2F7FF")
-    static let glow             = Color(hex: "B7D9FF")
-    static let accent           = Color(hex: "7DB8FF")
-    static let rim              = Color(hex: "E0EEFF")
+    static let backgroundTop    = Color(hex: "114A78")
+    static let backgroundBottom = Color(hex: "051A33")
+    static let base             = Color(hex: "0A2F57")
+    static let deep             = Color(hex: "031326")
+    static let surface          = Color(hex: "0D3A66")
+    static let surfaceLight     = Color(hex: "175C91")
+    static let text             = Color(hex: "F4F8FF")
+    static let glow             = Color(hex: "8BCBFF")
+    static let accent           = Color(hex: "4C9EFF")
+    static let rim              = Color(hex: "C4E3FF")
 }
 
 extension ClockTheme {
