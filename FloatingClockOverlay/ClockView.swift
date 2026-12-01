@@ -314,7 +314,7 @@ struct ClockView: View {
     private func verticalPaneShell<Content: View>(label: String, style: ThemeStyle,
                                                   @ViewBuilder content: () -> Content) -> some View {
         VStack(spacing: 2) {
-            Color.clear.frame(height: 22)
+            Color.clear.frame(height: 24)
             content()
                 .frame(maxHeight: .infinity)
             verticalUnit(label, style: style,
@@ -521,29 +521,41 @@ struct ClockView: View {
             (pane.kind == .clock && NSScreen.screens.count <= 1))
 
         return ZStack {
-            VStack {
-                HStack(spacing: 4) {
-                    Spacer()
+            // The vertical strip is only 64 points wide. Four 14–16 point
+            // controls cannot share one row without covering each other, so
+            // the two window actions use a second row on the right.
+            if s.verticalLayout {
+                VStack(alignment: .trailing, spacing: 4) {
+                    closeControl(style)
                     if isFirstPane && !s.isFullScreen {
                         collapseControl(style)
                     }
-                    closeControl(style)
                 }
-                Spacer()
-            }
-            .padding(8)
-
-            // Settings: top-left of the first pane, in both layouts.
-            if isFirstPane {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        settingsControl(style)
-                        if s.verticalLayout && !s.isFullScreen {
-                            layoutControl(style)
-                        }
+                .frame(maxWidth: .infinity, maxHeight: .infinity,
+                       alignment: .topTrailing)
+                .padding(8)
+            } else {
+                VStack {
+                    HStack(spacing: 4) {
                         Spacer()
+                        if isFirstPane && !s.isFullScreen {
+                            collapseControl(style)
+                        }
+                        closeControl(style)
                     }
                     Spacer()
+                }
+                .padding(8)
+            }
+
+            // Settings: top-left of the first pane, in both layouts. In the
+            // vertical strip the layout switch sits immediately beneath it.
+            if isFirstPane {
+                VStack(alignment: .leading, spacing: 4) {
+                    settingsControl(style)
+                    if s.verticalLayout && !s.isFullScreen {
+                        layoutControl(style)
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity,
                        alignment: .topLeading)
@@ -561,7 +573,7 @@ struct ClockView: View {
                     .padding(.leading, layoutLeading)
                     .padding(.bottom, 8)
                 }
-            } else if pane.kind == .primary {
+            } else if pane.kind == .primary && s.visiblePaneCount > 1 {
                 VStack {
                     Spacer()
                     HStack {
@@ -575,6 +587,8 @@ struct ClockView: View {
             }
 
             if showsBottomRight {
+                // Leave the bottom-right corner for the click-through eye.
+                let bottomTrailing: CGFloat = isLastPane ? 24 : 0
                 VStack {
                     Spacer()
                     HStack {
@@ -582,7 +596,7 @@ struct ClockView: View {
                         bottomControl(pane, style)
                         if soloBottom { Spacer() }
                     }
-                    .padding(.trailing, isLastPane && !s.verticalLayout ? 24 : 0)
+                    .padding(.trailing, bottomTrailing)
                 }
                 // The narrow strip has no room to spare for two buttons, so
                 // only the bottom row tightens up.
@@ -637,10 +651,9 @@ struct ClockView: View {
     // Settings stay reachable even when the system hides the menu bar icon.
     private func settingsControl(_ style: ThemeStyle) -> some View {
         Image(systemName: "gearshape")
-            .font(.system(size: s.verticalLayout ? 7 : 8, weight: .semibold))
+            .font(.system(size: 8, weight: .semibold))
             .foregroundStyle(style.textColor.opacity(0.68))
-            .frame(width: s.verticalLayout ? 14 : 16,
-                   height: s.verticalLayout ? 14 : 16)
+            .frame(width: 16, height: 16)
             .background(Circle().fill(Color.white.opacity(0.07)))
             .overlay(Circle().strokeBorder(style.textColor.opacity(0.16), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
@@ -650,10 +663,9 @@ struct ClockView: View {
     // Tucks the whole bar into the small sleeping orb.
     private func collapseControl(_ style: ThemeStyle) -> some View {
         Image(systemName: "minus")
-            .font(.system(size: s.verticalLayout ? 8 : 9, weight: .semibold))
+            .font(.system(size: 9, weight: .semibold))
             .foregroundStyle(style.textColor.opacity(0.68))
-            .frame(width: s.verticalLayout ? 14 : 16,
-                   height: s.verticalLayout ? 14 : 16)
+            .frame(width: 16, height: 16)
             .background(Circle().fill(Color.white.opacity(0.07)))
             .overlay(Circle().strokeBorder(style.textColor.opacity(0.16), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
@@ -676,10 +688,9 @@ struct ClockView: View {
     // digging through the menu bar.
     private func layoutControl(_ style: ThemeStyle) -> some View {
         Image(systemName: s.verticalLayout ? "rectangle" : "rectangle.portrait")
-            .font(.system(size: s.verticalLayout ? 7 : 8, weight: .semibold))
+            .font(.system(size: 8, weight: .semibold))
             .foregroundStyle(style.textColor.opacity(0.68))
-            .frame(width: s.verticalLayout ? 14 : 16,
-                   height: s.verticalLayout ? 14 : 16)
+            .frame(width: 16, height: 16)
             .background(Circle().fill(Color.white.opacity(0.07)))
             .overlay(Circle().strokeBorder(style.textColor.opacity(0.16), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
@@ -795,13 +806,14 @@ struct ClockView: View {
         return style.textColor
     }
 
-    // StandBy is a designed theme: Apple-style SF Pro Regular with tabular digits.
-    // Other themes keep the user's font family and weight.
+    // StandBy is a designed theme: the soft rounded SF variant reads more like
+    // the large, friendly numerals in Apple's StandBy Float style. Other themes
+    // keep the user's font family and weight.
     private var isStandByTheme: Bool { s.selectedTheme == .standby }
-    private var timeDesign: Font.Design { isStandByTheme ? .default : s.fontFamily.design }
+    private var timeDesign: Font.Design { isStandByTheme ? .rounded : s.fontFamily.design }
     private var timeWeight: Font.Weight { isStandByTheme ? .regular : s.fontWeight.weight }
     private var timeTracking: Double { isStandByTheme ? max(1.0, s.letterSpacing) : s.letterSpacing }
-    private var labelDesign: Font.Design { isStandByTheme ? .default : s.fontFamily.design }
+    private var labelDesign: Font.Design { isStandByTheme ? .rounded : s.fontFamily.design }
     private var badgeDesign: Font.Design { isStandByTheme ? .default : .monospaced }
     private var badgeTracking: Double { isStandByTheme ? 1.2 : 0 }
 

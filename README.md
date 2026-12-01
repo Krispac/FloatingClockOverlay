@@ -101,11 +101,15 @@ Once running the app shows a **clock icon in the menu bar**.
 
 ### Sleeping orb
 
-The minus button next to the pane close button collapses the bar into a small
-navy orb.
+The minus button collapses the bar into a fixed 64 × 64 navy orb. In the
+vertical strip, the close button is in the top-right corner and the collapse
+button sits directly below it; settings and the layout switch form the
+top-left column. The click-through eye stays inside the bottom-right corner.
+
 The orb keeps its size and only its inner glow breathes, and only while the
-timer is running; with no timer it rests completely still. Click the orb to
-wake the full bar, or drag it to move the clock without expanding it.
+timer or break is running; with no timer it rests completely still. A click
+without movement wakes the full bar. A drag of at least 3 points moves the orb
+without expanding it.
 
 If the timer reaches zero, or a break starts, the bar expands by itself so the
 break prompt cannot be missed. The expanded/collapsed state and the position
@@ -163,6 +167,10 @@ Open **Settings → Appearance** and tap a theme card:
 | Neon | Dark background with glowing accent color |
 | Minimal | Text only, no background |
 | Custom | Full control: bg color, opacity, corner radius, border, shadow |
+
+StandBy uses a deep sapphire-blue gradient, rounded SF numerals and a soft
+ambient light in the card background. The digits themselves have no halo or
+text glow, so they stay crisp.
 
 ---
 

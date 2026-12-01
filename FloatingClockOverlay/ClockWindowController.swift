@@ -113,6 +113,10 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
         setupBurnInPrevention()
         setupDVDBounce()
         setupClickThroughPanel()
+        // A launch directly into the collapsed state must still leave the orb
+        // clickable when click-through is enabled. ConfigureWindow initially
+        // applies the raw preference before the collapsed override exists.
+        applyMousePassthrough()
     }
 
     // Monitors left of or below the main display have negative coordinates, so
@@ -1354,7 +1358,10 @@ class ClockWindow: NSWindow {
             return
         }
 
-        if let pane = pane, pane.kind == centerControlPane, centerRect(for: pane).contains(loc) {
+        if let pane = pane,
+           ClockSettings.shared.visiblePaneCount > 1,
+           pane.kind == centerControlPane,
+           centerRect(for: pane).contains(loc) {
             if event.clickCount == 1 {
                 pendingSingleClick?.cancel()
                 pendingSingleClick = nil
@@ -1521,7 +1528,7 @@ class ClockWindow: NSWindow {
     }
 
     // Which pane hosts the small controls. The first pane carries settings and
-    // the vertical layout switch in its top-left corner; the horizontal layout
+    // the vertical layout switch in its top-left column; the horizontal layout
     // switch sits bottom-left. The middle pane carries the centre action.
     private var settingsControlPane: OverlayPaneKind? {
         paneHitAreas.first?.kind
@@ -1535,7 +1542,7 @@ class ClockWindow: NSWindow {
     private var collapseControlPane: OverlayPaneKind? { paneHitAreas.first?.kind }
 
     private func settingsRect(for pane: PaneHitArea) -> NSRect {
-        let size = ClockSettings.shared.verticalLayout ? 14.0 : controlSize
+        let size = controlSize
         return NSRect(x: pane.frame.minX + controlInset,
                       y: pane.frame.maxY - controlInset - size,
                       width: size,
@@ -1545,11 +1552,17 @@ class ClockWindow: NSWindow {
 
     private func collapseRect(for pane: PaneHitArea) -> NSRect {
         let s = ClockSettings.shared
-        let size = s.verticalLayout ? 14.0 : controlSize
+        let size = controlSize
         let gap: CGFloat = s.verticalLayout ? 4 : 6
-        // Grouped with the pane close button in the top-right corner.
-        return NSRect(x: pane.frame.maxX - controlInset - controlSize - gap - size,
-                      y: pane.frame.maxY - controlInset - controlSize + (controlSize - size) / 2,
+        // In the narrow strip the close action is on the first row and
+        // collapse sits directly beneath it. In the wide bar they share one row.
+        let x = s.verticalLayout
+            ? pane.frame.maxX - controlInset - size
+            : pane.frame.maxX - controlInset - controlSize - gap - size
+        let y = s.verticalLayout
+            ? pane.frame.maxY - controlInset - controlSize - gap - size
+            : pane.frame.maxY - controlInset - controlSize + (controlSize - size) / 2
+        return NSRect(x: x, y: y,
                       width: size,
                       height: size)
             .insetBy(dx: -controlHitPadding, dy: -controlHitPadding)
@@ -1558,9 +1571,9 @@ class ClockWindow: NSWindow {
     private func layoutRect(for pane: PaneHitArea) -> NSRect {
         let s = ClockSettings.shared
         if s.verticalLayout {
-            let size: CGFloat = 14
-            return NSRect(x: pane.frame.minX + controlInset + size + 6,
-                          y: pane.frame.maxY - controlInset - size,
+            let size = controlSize
+            return NSRect(x: pane.frame.minX + controlInset,
+                          y: pane.frame.maxY - controlInset - size - 4 - size,
                           width: size,
                           height: size)
                 .insetBy(dx: -controlHitPadding, dy: -controlHitPadding)
@@ -1599,9 +1612,9 @@ class ClockWindow: NSWindow {
         // The last horizontal pane leaves room for the click-through button in
         // the corner. In the vertical strip that button sits outside.
         let s = ClockSettings.shared
-        let extra: CGFloat = !s.verticalLayout && s.visiblePaneKinds.last == pane.kind ? 24 : 0
+        let extra: CGFloat = s.visiblePaneKinds.last == pane.kind ? 24 : 0
         let inset = controlInset
-        let pairSize = s.verticalLayout ? 14.0 : controlSize
+        let pairSize = controlSize
         // Vertical: the reset/play button mirrors the left-hand action button,
         // unless it is alone in its row, where it is centred.
         let x = s.verticalLayout

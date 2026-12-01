@@ -655,7 +655,7 @@ struct ThemeCard: View {
                 preview
                 Text("10:10")
                     .font(theme == .standby
-                          ? .system(size: 12, weight: .regular, design: .default).monospacedDigit()
+                          ? .system(size: 12, weight: .regular, design: .rounded).monospacedDigit()
                           : .system(size: 11, weight: .light, design: .monospaced))
                     .tracking(theme == .standby ? 0.4 : 0)
                     .foregroundColor(previewTextColor)
@@ -694,6 +694,7 @@ struct ThemeCard: View {
         case .standby:
             ZStack {
                 LinearGradient(colors: [NavyClockPalette.backgroundTop,
+                                        NavyClockPalette.base,
                                         NavyClockPalette.backgroundBottom],
                                startPoint: .top, endPoint: .bottom)
                 RadialGradient(colors: [NavyClockPalette.glow.opacity(0.26), .clear],
