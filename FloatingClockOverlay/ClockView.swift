@@ -511,7 +511,6 @@ struct ClockView: View {
                               isFirstPane: Bool = false) -> some View {
         let showsBottomRight = pane.kind == .workTime
             || (pane.kind == .primary && s.overlayMode != .clock)
-            || (pane.kind == .clock && s.verticalLayout)
         // The screen-switch button lives in the window's bottom-left corner, so
         // the layout switch steps aside when that button is on screen.
         let layoutLeading: CGFloat = isFirstPane && NSScreen.screens.count > 1 ? 30 : 8
@@ -523,8 +522,11 @@ struct ClockView: View {
 
         return ZStack {
             VStack {
-                HStack {
+                HStack(spacing: 4) {
                     Spacer()
+                    if isFirstPane && !s.isFullScreen {
+                        collapseControl(style)
+                    }
                     closeControl(style)
                 }
                 Spacer()
@@ -536,13 +538,10 @@ struct ClockView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         settingsControl(style)
-                        if !s.verticalLayout && !s.isFullScreen {
-                            collapseControl(style)
+                        if s.verticalLayout && !s.isFullScreen {
+                            layoutControl(style)
                         }
                         Spacer()
-                    }
-                    if s.verticalLayout && !s.isFullScreen {
-                        collapseControl(style)
                     }
                     Spacer()
                 }
@@ -614,10 +613,7 @@ struct ClockView: View {
 
     @ViewBuilder
     private func bottomControl(_ pane: Pane, _ style: ThemeStyle) -> some View {
-        if pane.kind == .clock {
-            // Vertical strip: the switch mirrors the screen button on the left.
-            layoutControl(style)
-        } else if pane.kind == .workTime && !s.workStartManual {
+        if pane.kind == .workTime && !s.workStartManual {
             startNowControl(style)
         } else if pane.kind == .primary && TimeController.shared.isOnBreak {
             breakEndControl(style)
@@ -653,15 +649,15 @@ struct ClockView: View {
 
     // Tucks the whole bar into the small sleeping orb.
     private func collapseControl(_ style: ThemeStyle) -> some View {
-        Image(systemName: "arrow.down.right.and.arrow.up.left")
-            .font(.system(size: s.verticalLayout ? 7 : 8, weight: .semibold))
+        Image(systemName: "minus")
+            .font(.system(size: s.verticalLayout ? 8 : 9, weight: .semibold))
             .foregroundStyle(style.textColor.opacity(0.68))
             .frame(width: s.verticalLayout ? 14 : 16,
                    height: s.verticalLayout ? 14 : 16)
             .background(Circle().fill(Color.white.opacity(0.07)))
             .overlay(Circle().strokeBorder(style.textColor.opacity(0.16), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
-            .help("Collapse to orb")
+            .help("Collapse to sleeping orb")
     }
 
     // Leaves the break immediately and puts the timer back at its start value.
@@ -908,7 +904,7 @@ struct ClickThroughButtonView: View {
                 .foregroundStyle(tint.opacity(0.68))
         }
         .frame(width: 16, height: 16)
-        .padding(8)
+        .padding(6)
         .contentShape(Rectangle())
         .onTapGesture {
             NotificationCenter.default.post(name: .toggleClickThrough, object: nil)
@@ -953,14 +949,21 @@ private struct SleepingOrbView: View {
                         .fill(
                             RadialGradient(
                                 colors: [
-                                    NavyClockPalette.glow.opacity(0.065 + 0.110 * breath),
-                                    NavyClockPalette.accent.opacity(0.022 + 0.038 * breath),
+                                    NavyClockPalette.glow.opacity(0.18 + 0.24 * breath),
+                                    NavyClockPalette.accent.opacity(0.05 + 0.09 * breath),
                                     .clear,
                                 ],
                                 center: .center,
                                 startRadius: 0,
                                 endRadius: 34
                             )
+                        )
+                        .overlay(
+                            Circle()
+                                .strokeBorder(
+                                    NavyClockPalette.glow.opacity(0.12 + 0.30 * breath),
+                                    lineWidth: 0.8
+                                )
                         )
                 }
             } else {
@@ -969,8 +972,8 @@ private struct SleepingOrbView: View {
                     .fill(
                         RadialGradient(
                             colors: [
-                                NavyClockPalette.glow.opacity(0.105),
-                                NavyClockPalette.accent.opacity(0.030),
+                                NavyClockPalette.glow.opacity(0.12),
+                                NavyClockPalette.accent.opacity(0.035),
                                 .clear,
                             ],
                             center: .center,

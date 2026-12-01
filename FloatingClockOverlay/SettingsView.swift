@@ -693,7 +693,8 @@ struct ThemeCard: View {
             }
         case .standby:
             ZStack {
-                LinearGradient(colors: [Color(hex: "0A1326"), NavyClockPalette.deep],
+                LinearGradient(colors: [NavyClockPalette.backgroundTop,
+                                        NavyClockPalette.backgroundBottom],
                                startPoint: .top, endPoint: .bottom)
                 RadialGradient(colors: [NavyClockPalette.glow.opacity(0.26), .clear],
                                center: .center, startRadius: 0, endRadius: 46)

@@ -174,14 +174,16 @@ struct ThemeStyle {
 // with a cool blue glow. Kept in one place so the panes, previews and the
 // sleeping orb cannot drift apart.
 enum NavyClockPalette {
-    static let base    = Color(hex: "050912")
-    static let deep    = Color(hex: "02040A")
-    static let surface = Color(hex: "0A1428")
-    static let surfaceLight = Color(hex: "0F1D38")
-    static let text    = Color(hex: "EAF2FF")
-    static let glow    = Color(hex: "6FA8FF")
-    static let accent  = Color(hex: "5B8DEF")
-    static let rim     = Color(hex: "9DC2FF")
+    static let backgroundTop    = Color(hex: "102A54")
+    static let backgroundBottom = Color(hex: "07162F")
+    static let base             = Color(hex: "0B1E3D")
+    static let deep             = Color(hex: "06122A")
+    static let surface          = Color(hex: "10284F")
+    static let surfaceLight     = Color(hex: "173A6B")
+    static let text             = Color(hex: "F2F7FF")
+    static let glow             = Color(hex: "7FB3FF")
+    static let accent           = Color(hex: "4C8DFF")
+    static let rim              = Color(hex: "B4D4FF")
 }
 
 extension ClockTheme {
@@ -340,8 +342,8 @@ struct StandByBackground: View {
                 .fill(
                     LinearGradient(
                         stops: [
-                            .init(color: Color(hex: "0A1326"), location: 0.0),
-                            .init(color: NavyClockPalette.deep, location: 1.0),
+                            .init(color: NavyClockPalette.backgroundTop, location: 0.0),
+                            .init(color: NavyClockPalette.backgroundBottom, location: 1.0),
                         ],
                         startPoint: .top,
                         endPoint: .bottom

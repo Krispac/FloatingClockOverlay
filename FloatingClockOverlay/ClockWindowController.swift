@@ -958,11 +958,12 @@ class ClockWindowController: NSWindowController, NSWindowDelegate {
             return
         }
         let size = panel.frame.size
-        // In the narrow vertical strip the button would cover the digits, so it
-        // sits just below the strip instead of in its corner.
-        let origin = s.verticalLayout
-            ? NSPoint(x: window.frame.maxX - size.width, y: window.frame.minY - size.height)
-            : NSPoint(x: window.frame.maxX - size.width, y: window.frame.minY)
+        // Keep the eye inside the card in both layouts. In the vertical strip
+        // it shares the bottom edge with the screen switch, so it must not be
+        // placed below the window.
+        let inset: CGFloat = 4
+        let origin = NSPoint(x: window.frame.maxX - size.width - inset,
+                             y: window.frame.minY + inset)
         panel.setFrameOrigin(origin)
         panel.orderFrontRegardless()
     }
@@ -1306,6 +1307,9 @@ enum PositionLog {
 
 class ClockWindow: NSWindow {
     private var pendingSingleClick: DispatchWorkItem?
+    private var orbDragStartOrigin: NSPoint?
+    private var orbDragStartMouse: NSPoint?
+    private var orbDragMoved = false
     private let controlSize: CGFloat = 16
     private let controlInset: CGFloat = 8
     private let controlHitPadding: CGFloat = 4
@@ -1321,19 +1325,14 @@ class ClockWindow: NSWindow {
         NotificationCenter.default.post(name: .userInteraction, object: nil)
 
         if ClockSettings.shared.isCollapsed {
-            // One click wakes the clock; a drag still repositions the orb.
-            let startOrigin = frame.origin
-            NotificationCenter.default.post(name: .userDragBegan, object: nil)
-            performDrag(with: event)
-            let dx = frame.origin.x - startOrigin.x
-            let dy = frame.origin.y - startOrigin.y
-            if event.clickCount == 1, dx * dx + dy * dy < 4 {
-                NSHapticFeedbackManager.defaultPerformer.perform(.generic,
-                                                                 performanceTime: .now)
-                NotificationCenter.default.post(name: .suppressPositionSaves,
-                                                object: nil)
-                ClockSettings.shared.isCollapsed = false
-            }
+            // Track the gesture ourselves. performDrag can return before
+            // AppKit commits the frame origin, which made every click look
+            // like a drag and every drag look like a click.
+            pendingSingleClick?.cancel()
+            pendingSingleClick = nil
+            orbDragStartOrigin = frame.origin
+            orbDragStartMouse = NSEvent.mouseLocation
+            orbDragMoved = false
             return
         }
 
@@ -1434,6 +1433,47 @@ class ClockWindow: NSWindow {
         scheduleSingleClick(from: startOrigin, togglesTimer: pane?.kind == .primary)
     }
 
+    override func mouseDragged(with event: NSEvent) {
+        guard ClockSettings.shared.isCollapsed,
+              let startOrigin = orbDragStartOrigin,
+              let startMouse = orbDragStartMouse else {
+            super.mouseDragged(with: event)
+            return
+        }
+
+        let current = NSEvent.mouseLocation
+        let dx = current.x - startMouse.x
+        let dy = current.y - startMouse.y
+
+        if !orbDragMoved {
+            guard dx * dx + dy * dy >= 9 else { return }
+            orbDragMoved = true
+            NotificationCenter.default.post(name: .userDragBegan, object: nil)
+        }
+
+        setFrameOrigin(NSPoint(x: startOrigin.x + dx,
+                               y: startOrigin.y + dy))
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard ClockSettings.shared.isCollapsed,
+              orbDragStartOrigin != nil else {
+            super.mouseUp(with: event)
+            return
+        }
+
+        let moved = orbDragMoved
+        orbDragStartOrigin = nil
+        orbDragStartMouse = nil
+        orbDragMoved = false
+
+        guard !moved else { return }
+        NSHapticFeedbackManager.defaultPerformer.perform(.generic,
+                                                         performanceTime: .now)
+        NotificationCenter.default.post(name: .suppressPositionSaves, object: nil)
+        ClockSettings.shared.isCollapsed = false
+    }
+
     // Pane order matches ClockView.panes: work time, primary, clock companion.
     private var paneHitAreas: [PaneHitArea] {
         let settings = ClockSettings.shared
@@ -1480,16 +1520,15 @@ class ClockWindow: NSWindow {
             .insetBy(dx: -controlHitPadding, dy: -controlHitPadding)
     }
 
-    // Which pane hosts the small controls. The first pane carries settings in
-    // its top-left corner; the layout switch sits bottom-left in the horizontal
-    // bar and bottom-right on the vertical strip. The middle pane carries the
-    // centre-at-top action.
+    // Which pane hosts the small controls. The first pane carries settings and
+    // the vertical layout switch in its top-left corner; the horizontal layout
+    // switch sits bottom-left. The middle pane carries the centre action.
     private var settingsControlPane: OverlayPaneKind? {
         paneHitAreas.first?.kind
     }
 
     private var layoutControlPane: OverlayPaneKind? {
-        ClockSettings.shared.verticalLayout ? .clock : paneHitAreas.first?.kind
+        paneHitAreas.first?.kind
     }
 
     private var centerControlPane: OverlayPaneKind { .primary }
@@ -1506,18 +1545,13 @@ class ClockWindow: NSWindow {
 
     private func collapseRect(for pane: PaneHitArea) -> NSRect {
         let s = ClockSettings.shared
-        if s.verticalLayout {
-            let size: CGFloat = 14
-            return NSRect(x: pane.frame.minX + controlInset,
-                          y: pane.frame.maxY - controlInset - size * 2 - 4,
-                          width: size,
-                          height: size)
-                .insetBy(dx: -controlHitPadding, dy: -controlHitPadding)
-        }
-        return NSRect(x: pane.frame.minX + controlInset + controlSize + 6,
-                      y: pane.frame.maxY - controlInset - controlSize,
-                      width: controlSize,
-                      height: controlSize)
+        let size = s.verticalLayout ? 14.0 : controlSize
+        let gap: CGFloat = s.verticalLayout ? 4 : 6
+        // Grouped with the pane close button in the top-right corner.
+        return NSRect(x: pane.frame.maxX - controlInset - controlSize - gap - size,
+                      y: pane.frame.maxY - controlInset - controlSize + (controlSize - size) / 2,
+                      width: size,
+                      height: size)
             .insetBy(dx: -controlHitPadding, dy: -controlHitPadding)
     }
 
@@ -1525,11 +1559,8 @@ class ClockWindow: NSWindow {
         let s = ClockSettings.shared
         if s.verticalLayout {
             let size: CGFloat = 14
-            let x = bottomIsSolo(.clock)
-                ? pane.frame.midX - size / 2
-                : pane.frame.maxX - controlInset - size
-            return NSRect(x: x,
-                          y: pane.frame.minY + controlInset,
+            return NSRect(x: pane.frame.minX + controlInset + size + 6,
+                          y: pane.frame.maxY - controlInset - size,
                           width: size,
                           height: size)
                 .insetBy(dx: -controlHitPadding, dy: -controlHitPadding)
@@ -1671,7 +1702,7 @@ class ClockWindow: NSWindow {
 // its own panel instead of the clock window.
 final class ClickThroughPanel: NSPanel {
     init() {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: 32, height: 32),
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 28, height: 28),
                    styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
         isOpaque = false

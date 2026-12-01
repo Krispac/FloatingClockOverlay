@@ -101,7 +101,8 @@ Once running the app shows a **clock icon in the menu bar**.
 
 ### Sleeping orb
 
-The button next to the settings gear collapses the bar into a small navy orb.
+The minus button next to the pane close button collapses the bar into a small
+navy orb.
 The orb keeps its size and only its inner glow breathes, and only while the
 timer is running; with no timer it rests completely still. Click the orb to
 wake the full bar, or drag it to move the clock without expanding it.
@@ -146,8 +147,8 @@ until you click it to start the break, so a postponed break is visible. At
 15:00 of overtime a louder, closer double gong marks the end of the grace
 period.
 
-The eye button in the bottom-right corner toggles click-through. It sits in its
-own panel, so it keeps working while the clock itself ignores the mouse.
+The eye button inside the bottom-right corner toggles click-through. It sits in
+its own panel, so it keeps working while the clock itself ignores the mouse.
 
 ### Themes
 
