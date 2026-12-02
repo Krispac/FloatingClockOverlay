@@ -67,9 +67,9 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
         window.level = .screenSaver
         window.isOpaque = false
         window.backgroundColor = .clear
-        window.hasShadow = true
+        window.hasShadow = !s.isCollapsed
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        window.isMovableByWindowBackground = true
+        window.isMovableByWindowBackground = !s.isCollapsed
         window.ignoresMouseEvents = false
         window.alphaValue = 1
         window.titleVisibility = .hidden
@@ -208,6 +208,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
         guard let window, !s.isCollapsed else { return }
         expandedCenter = CGPoint(x: window.frame.midX, y: window.frame.midY)
         collapsedCenter = nil
+        window.isMovableByWindowBackground = false
         s.isCollapsed = true
     }
 
@@ -257,6 +258,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
     private func applyCollapsed(_ collapsed: Bool) {
         guard let window else { return }
         hideBar()
+        window.isMovableByWindowBackground = !collapsed
         let current = CGPoint(x: window.frame.midX, y: window.frame.midY)
         let center = collapsed ? (expandedCenter ?? current) : (collapsedCenter ?? current)
         resize(around: center)
@@ -271,8 +273,10 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
         guard let window else { return }
         let interactionRequired = tc.timerState == .finished || tc.isOnBreak
         let passThrough = s.isClickThrough && !interactionRequired && !s.isCollapsed
+        window.isMovableByWindowBackground = !s.isCollapsed
+        window.hasShadow = !s.isCollapsed
         window.ignoresMouseEvents = passThrough
-        window.alphaValue = (s.isClickThrough && !interactionRequired) ? 0.85 : 1.0
+        window.alphaValue = (s.isClickThrough && !interactionRequired) ? 0.86 : 0.92
         if passThrough { hideBar() }
     }
 

@@ -42,13 +42,13 @@ enum V2 {
         static let navy        = Color(hex: "0A162E")
         static let panelGradient = LinearGradient(
             colors: [
-                Color(hex: "081A36").opacity(0.66),
-                Color(hex: "030B18").opacity(0.78),
+                Color(hex: "081A36").opacity(0.32),
+                Color(hex: "030B18").opacity(0.48),
             ],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
-        static let barTint     = navy.opacity(0.82)
+        static let barTint     = navy.opacity(0.58)
         static let popoverTint = Color(hex: "0C1A34").opacity(0.86)
         static let border      = Color.white.opacity(0.07)
         static let ringTrack   = Color(red: 140/255, green: 165/255, blue: 210/255).opacity(0.16)
@@ -171,8 +171,9 @@ private final class V2OrbHitView: NSView {
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }
         startOrigin = window.frame.origin
-        startMouse = NSEvent.mouseLocation
+        startMouse = screenPoint(for: event)
         moved = false
+        window.isMovableByWindowBackground = false
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -180,7 +181,7 @@ private final class V2OrbHitView: NSView {
             super.mouseDragged(with: event)
             return
         }
-        let current = NSEvent.mouseLocation
+        let current = screenPoint(for: event)
         let dx = current.x - startMouse.x
         let dy = current.y - startMouse.y
         if !moved {
@@ -191,13 +192,23 @@ private final class V2OrbHitView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        let wasMoved = moved
+        let endMouse = screenPoint(for: event)
+        let distanceX = startMouse.map { endMouse.x - $0.x } ?? 0
+        let distanceY = startMouse.map { endMouse.y - $0.y } ?? 0
+        let movedFarEnough = distanceX * distanceX + distanceY * distanceY >= 9
+        let windowWasMoved = startOrigin.map { window?.frame.origin != $0 } ?? false
+        let shouldExpand = !moved && !movedFarEnough && !windowWasMoved
         startOrigin = nil
         startMouse = nil
         moved = false
-        guard !wasMoved else { return }
+        guard shouldExpand else { return }
         NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
         V2Action.expand.post()
+    }
+
+    private func screenPoint(for event: NSEvent) -> NSPoint {
+        guard let window else { return NSEvent.mouseLocation }
+        return window.convertPoint(toScreen: event.locationInWindow)
     }
 }
 
@@ -652,47 +663,53 @@ struct NebulaOrbView: View {
     private struct OrbPalette {
         let core: Color
         let mid: Color
-        let base: Color
-        let rim: Color
+        let edge: Color
+        let darkRim: Color
+        let halo: Color
     }
 
     private var palette: OrbPalette {
         switch tc.timerState {
         case .running:
             return OrbPalette(
-                core: rgb(92, 140, 205),
-                mid: rgb(35, 70, 120),
-                base: V2.Palette.navy,
-                rim: rgb(125, 165, 220)
+                core: rgb(235, 249, 255),
+                mid: rgb(107, 181, 247),
+                edge: rgb(18, 48, 91),
+                darkRim: rgb(4, 12, 27),
+                halo: rgb(125, 205, 255)
             )
         case .finished:
             return OrbPalette(
-                core: rgb(180, 70, 88),
-                mid: rgb(85, 20, 32),
-                base: rgb(18, 6, 12),
-                rim: rgb(215, 110, 125)
+                core: rgb(255, 226, 230),
+                mid: rgb(226, 91, 111),
+                edge: rgb(77, 18, 30),
+                darkRim: rgb(23, 4, 9),
+                halo: rgb(255, 126, 146)
             )
         case .breakRunning, .breakPaused:
             if s.breakColorIsGreen {
                 return OrbPalette(
-                    core: rgb(80, 165, 120),
-                    mid: rgb(24, 75, 48),
-                    base: rgb(5, 18, 11),
-                    rim: rgb(110, 200, 155)
+                    core: rgb(225, 255, 240),
+                    mid: rgb(86, 208, 148),
+                    edge: rgb(17, 65, 43),
+                    darkRim: rgb(4, 18, 11),
+                    halo: rgb(108, 232, 171)
                 )
             }
             return OrbPalette(
-                core: rgb(185, 145, 55),
-                mid: rgb(80, 58, 16),
-                base: rgb(20, 14, 4),
-                rim: rgb(215, 180, 90)
+                core: rgb(255, 247, 216),
+                mid: rgb(217, 174, 77),
+                edge: rgb(74, 54, 14),
+                darkRim: rgb(23, 16, 4),
+                halo: rgb(243, 201, 106)
             )
         case .idle, .paused:
             return OrbPalette(
-                core: rgb(65, 93, 135),
-                mid: rgb(20, 36, 62),
-                base: V2.Palette.navy,
-                rim: rgb(95, 125, 170)
+                core: rgb(201, 228, 250),
+                mid: rgb(87, 131, 181),
+                edge: rgb(18, 42, 73),
+                darkRim: rgb(5, 12, 24),
+                halo: rgb(113, 162, 215)
             )
         }
     }
@@ -708,66 +725,69 @@ struct NebulaOrbView: View {
     var body: some View {
         ZStack {
             Circle()
-                .fill(palette.rim.opacity(0.18))
-                .frame(width: 76, height: 76)
-                .blur(radius: 10)
-                .opacity(isStatic ? 0.55 : (phase ? 0.9 : 0.6))
+                .fill(
+                    RadialGradient(
+                        stops: [
+                            .init(color: palette.halo.opacity(0.0), location: 0.55),
+                            .init(color: palette.halo.opacity(0.64), location: 0.64),
+                            .init(color: palette.core.opacity(0.38), location: 0.72),
+                            .init(color: Color.white.opacity(0.13), location: 0.82),
+                            .init(color: Color.clear, location: 1.0),
+                        ],
+                        center: .center,
+                        startRadius: 0,
+                        endRadius: 42
+                    )
+                )
+                .frame(width: V2.Size.orbWindow, height: V2.Size.orbWindow)
+                .blur(radius: 0.8)
+                .opacity(isStatic ? 0.62 : (phase ? 0.92 : 0.66))
 
-            if isStatic {
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            stops: [
-                                .init(color: palette.rim.opacity(0.0), location: 0.50),
-                                .init(color: palette.rim.opacity(0.34), location: 0.60),
-                                .init(color: palette.rim.opacity(0.0), location: 0.72),
-                            ],
-                            center: .center,
-                            startRadius: 0,
-                            endRadius: 40
+            Circle()
+                .fill(palette.halo.opacity(0.20))
+                .frame(width: 66, height: 66)
+                .blur(radius: 9)
+                .opacity(isStatic ? 0.52 : (phase ? 0.72 : 0.48))
+
+            Circle()
+                .fill(orbGradient)
+                .frame(width: V2.Size.orb, height: V2.Size.orb)
+                .overlay {
+                    Circle()
+                        .fill(innerGlow)
+                        .frame(width: 40, height: 40)
+                        .blur(radius: 4)
+                        .opacity(isStatic ? 0.58 : (phase ? 0.92 : 0.62))
+                }
+                .overlay {
+                    Ellipse()
+                        .fill(Color.white.opacity(0.46))
+                        .frame(width: 15, height: 9)
+                        .blur(radius: 4)
+                        .offset(x: -7, y: -9)
+                        .opacity(isStatic ? 0.42 : 0.68)
+                }
+                .overlay {
+                    Circle()
+                        .strokeBorder(palette.darkRim.opacity(0.96), lineWidth: 2.8)
+                }
+                .overlay {
+                    Circle()
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [
+                                    palette.halo.opacity(0.52),
+                                    palette.halo.opacity(0.08),
+                                    Color.clear,
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.8
                         )
-                    )
-                    .frame(width: 80, height: 80)
-                    .blur(radius: 1.5)
-                    .opacity(0.9)
-            }
-
-            Circle()
-                .fill(
-                    RadialGradient(
-                        stops: [
-                            .init(color: palette.base.opacity(0.84), location: 0.0),
-                            .init(color: palette.base.opacity(0.90), location: 0.62),
-                            .init(color: palette.base.opacity(0.0), location: 0.86),
-                        ],
-                        center: .center,
-                        startRadius: 0,
-                        endRadius: 34
-                    )
-                )
-                .frame(width: 68, height: 68)
-
-            Circle()
-                .fill(mainGradient)
-                .frame(width: 68, height: 68)
-                .scaleEffect(isStatic ? 1.0 : (phase ? 1.10 : 0.86))
-                .opacity(isStatic ? 1.0 : (phase ? 1.0 : 0.78))
-
-            Circle()
-                .fill(
-                    RadialGradient(
-                        stops: [
-                            .init(color: palette.rim.opacity(0.32), location: 0.0),
-                            .init(color: palette.rim.opacity(0.0), location: 0.70),
-                        ],
-                        center: .center,
-                        startRadius: 0,
-                        endRadius: 20
-                    )
-                )
-                .frame(width: 40, height: 40)
-                .offset(x: isStatic ? 6 : (phase ? 22 : 6),
-                        y: isStatic ? 10 : (phase ? 2 : 10))
+                        .padding(2.4)
+                }
+                .shadow(color: palette.halo.opacity(0.36), radius: 4)
         }
         .frame(width: V2.Size.orbWindow, height: V2.Size.orbWindow)
         .onAppear(perform: startBreathing)
@@ -779,17 +799,32 @@ struct NebulaOrbView: View {
         String(describing: tc.timerState) + (s.breakColorIsGreen ? "-g" : "-y")
     }
 
-    private var mainGradient: RadialGradient {
+    private var orbGradient: RadialGradient {
         RadialGradient(
             stops: [
-                .init(color: palette.core.opacity(0.58), location: 0.0),
-                .init(color: palette.mid.opacity(0.78), location: 0.34),
-                .init(color: palette.base.opacity(0.92), location: 0.68),
-                .init(color: palette.base.opacity(0.0),  location: 0.84),
+                .init(color: palette.core, location: 0.0),
+                .init(color: palette.core.opacity(0.88), location: 0.12),
+                .init(color: palette.mid, location: 0.42),
+                .init(color: palette.edge, location: 0.76),
+                .init(color: palette.darkRim, location: 0.94),
+                .init(color: palette.darkRim, location: 1.0),
             ],
             center: UnitPoint(x: 0.42, y: 0.38),
             startRadius: 0,
-            endRadius: 34
+            endRadius: 31
+        )
+    }
+
+    private var innerGlow: RadialGradient {
+        RadialGradient(
+            stops: [
+                .init(color: palette.core.opacity(0.94), location: 0.0),
+                .init(color: palette.halo.opacity(0.56), location: 0.38),
+                .init(color: Color.clear, location: 1.0),
+            ],
+            center: UnitPoint(x: 0.44, y: 0.40),
+            startRadius: 0,
+            endRadius: 20
         )
     }
 
