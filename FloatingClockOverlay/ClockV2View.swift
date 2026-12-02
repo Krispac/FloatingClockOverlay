@@ -658,13 +658,12 @@ struct StartTimeEditorView: View {
 struct NebulaOrbView: View {
     @ObservedObject private var tc = TimeController.shared
     @ObservedObject private var s = ClockSettings.shared
-    @State private var phase = false
 
     private struct OrbPalette {
         let core: Color
         let mid: Color
         let edge: Color
-        let darkRim: Color
+        let dark: Color
         let halo: Color
     }
 
@@ -672,44 +671,44 @@ struct NebulaOrbView: View {
         switch tc.timerState {
         case .running:
             return OrbPalette(
-                core: rgb(235, 249, 255),
-                mid: rgb(107, 181, 247),
-                edge: rgb(18, 48, 91),
-                darkRim: rgb(4, 12, 27),
-                halo: rgb(125, 205, 255)
+                core: rgb(168, 203, 234),
+                mid: rgb(98, 152, 202),
+                edge: rgb(42, 78, 124),
+                dark: rgb(28, 50, 82),
+                halo: rgb(196, 229, 252)
             )
         case .finished:
             return OrbPalette(
-                core: rgb(255, 226, 230),
-                mid: rgb(226, 91, 111),
-                edge: rgb(77, 18, 30),
-                darkRim: rgb(23, 4, 9),
-                halo: rgb(255, 126, 146)
+                core: rgb(236, 195, 204),
+                mid: rgb(188, 96, 111),
+                edge: rgb(89, 44, 55),
+                dark: rgb(51, 21, 29),
+                halo: rgb(249, 188, 197)
             )
         case .breakRunning, .breakPaused:
             if s.breakColorIsGreen {
                 return OrbPalette(
-                    core: rgb(225, 255, 240),
-                    mid: rgb(86, 208, 148),
-                    edge: rgb(17, 65, 43),
-                    darkRim: rgb(4, 18, 11),
-                    halo: rgb(108, 232, 171)
+                    core: rgb(203, 238, 224),
+                    mid: rgb(86, 180, 133),
+                    edge: rgb(32, 78, 56),
+                    dark: rgb(15, 38, 27),
+                    halo: rgb(171, 237, 205)
                 )
             }
             return OrbPalette(
-                core: rgb(255, 247, 216),
-                mid: rgb(217, 174, 77),
-                edge: rgb(74, 54, 14),
-                darkRim: rgb(23, 16, 4),
-                halo: rgb(243, 201, 106)
+                core: rgb(246, 234, 198),
+                mid: rgb(186, 159, 91),
+                edge: rgb(78, 64, 30),
+                dark: rgb(43, 35, 14),
+                halo: rgb(244, 224, 166)
             )
         case .idle, .paused:
             return OrbPalette(
-                core: rgb(201, 228, 250),
-                mid: rgb(87, 131, 181),
-                edge: rgb(18, 42, 73),
-                darkRim: rgb(5, 12, 24),
-                halo: rgb(113, 162, 215)
+                core: rgb(163, 193, 222),
+                mid: rgb(71, 105, 146),
+                edge: rgb(28, 55, 88),
+                dark: rgb(16, 32, 56),
+                halo: rgb(143, 181, 221)
             )
         }
     }
@@ -719,123 +718,147 @@ struct NebulaOrbView: View {
     }
 
     private var period: Double {
-        tc.timerState == .finished ? 2.6 : 4.5
+        tc.timerState == .finished ? 2.6 : 5.2
     }
 
     var body: some View {
-        ZStack {
-            Circle()
-                .fill(
-                    RadialGradient(
-                        stops: [
-                            .init(color: palette.halo.opacity(0.0), location: 0.55),
-                            .init(color: palette.halo.opacity(0.64), location: 0.64),
-                            .init(color: palette.core.opacity(0.38), location: 0.72),
-                            .init(color: Color.white.opacity(0.13), location: 0.82),
-                            .init(color: Color.clear, location: 1.0),
-                        ],
-                        center: .center,
-                        startRadius: 0,
-                        endRadius: 42
-                    )
-                )
-                .frame(width: V2.Size.orbWindow, height: V2.Size.orbWindow)
-                .blur(radius: 0.8)
-                .opacity(isStatic ? 0.62 : (phase ? 0.92 : 0.66))
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: isStatic)) { timeline in
+            let breath = breath(at: timeline.date)
+            ZStack {
+                Circle()
+                    .fill(outerHaze)
+                    .frame(width: V2.Size.orbWindow, height: V2.Size.orbWindow)
+                    .blur(radius: 2.4)
+                    .scaleEffect(0.95 + 0.08 * breath)
+                    .opacity(0.40 + 0.42 * breath)
 
-            Circle()
-                .fill(palette.halo.opacity(0.20))
-                .frame(width: 66, height: 66)
-                .blur(radius: 9)
-                .opacity(isStatic ? 0.52 : (phase ? 0.72 : 0.48))
+                Circle()
+                    .fill(lightRing)
+                    .frame(width: 72, height: 72)
+                    .blur(radius: 4.5)
+                    .scaleEffect(0.96 + 0.07 * breath)
+                    .opacity(0.36 + 0.34 * breath)
 
-            Circle()
-                .fill(orbGradient)
-                .frame(width: V2.Size.orb, height: V2.Size.orb)
-                .overlay {
-                    Circle()
-                        .fill(innerGlow)
-                        .frame(width: 40, height: 40)
-                        .blur(radius: 4)
-                        .opacity(isStatic ? 0.58 : (phase ? 0.92 : 0.62))
-                }
-                .overlay {
-                    Ellipse()
-                        .fill(Color.white.opacity(0.46))
-                        .frame(width: 15, height: 9)
-                        .blur(radius: 4)
-                        .offset(x: -7, y: -9)
-                        .opacity(isStatic ? 0.42 : 0.68)
-                }
-                .overlay {
-                    Circle()
-                        .strokeBorder(palette.darkRim.opacity(0.96), lineWidth: 2.8)
-                }
-                .overlay {
-                    Circle()
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [
-                                    palette.halo.opacity(0.52),
-                                    palette.halo.opacity(0.08),
-                                    Color.clear,
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 0.8
-                        )
-                        .padding(2.4)
-                }
-                .shadow(color: palette.halo.opacity(0.36), radius: 4)
+                Circle()
+                    .fill(orbGradient)
+                    .frame(width: 58, height: 58)
+                    .blur(radius: 2.6)
+
+                Circle()
+                    .fill(darkCloud)
+                    .frame(width: 50, height: 50)
+                    .blur(radius: 8)
+                    .offset(x: 4, y: 7)
+                    .opacity(isStatic ? 0.24 : 0.28 + 0.07 * breath)
+
+                Circle()
+                    .fill(innerGlow)
+                    .frame(width: 36, height: 36)
+                    .blur(radius: 5)
+                    .scaleEffect(0.88 + 0.18 * breath)
+                    .opacity(0.38 + 0.46 * breath)
+
+                Circle()
+                    .fill(softHighlight)
+                    .frame(width: 22, height: 22)
+                    .blur(radius: 6)
+                    .offset(x: -6, y: -8)
+                    .opacity(0.18 + 0.20 * breath)
+            }
         }
         .frame(width: V2.Size.orbWindow, height: V2.Size.orbWindow)
-        .onAppear(perform: startBreathing)
-        .onChange(of: stateKey) { _ in startBreathing() }
-        .onDisappear { phase = false }
     }
 
-    private var stateKey: String {
-        String(describing: tc.timerState) + (s.breakColorIsGreen ? "-g" : "-y")
+    private func breath(at date: Date) -> Double {
+        guard !isStatic else { return 0.35 }
+        let time = date.timeIntervalSinceReferenceDate
+        return 0.5 - 0.5 * cos(2 * Double.pi * time / period)
+    }
+
+    private var outerHaze: RadialGradient {
+        RadialGradient(
+            stops: [
+                .init(color: Color.clear, location: 0.38),
+                .init(color: palette.halo.opacity(0.10), location: 0.52),
+                .init(color: palette.halo.opacity(0.36), location: 0.62),
+                .init(color: Color.white.opacity(0.13), location: 0.74),
+                .init(color: Color.clear, location: 0.93),
+            ],
+            center: .center,
+            startRadius: 0,
+            endRadius: 42
+        )
+    }
+
+    private var lightRing: RadialGradient {
+        RadialGradient(
+            stops: [
+                .init(color: Color.clear, location: 0.46),
+                .init(color: palette.halo.opacity(0.48), location: 0.60),
+                .init(color: Color.white.opacity(0.20), location: 0.70),
+                .init(color: Color.clear, location: 0.82),
+            ],
+            center: .center,
+            startRadius: 0,
+            endRadius: 36
+        )
     }
 
     private var orbGradient: RadialGradient {
         RadialGradient(
             stops: [
-                .init(color: palette.core, location: 0.0),
-                .init(color: palette.core.opacity(0.88), location: 0.12),
+                .init(color: palette.core.opacity(0.92), location: 0.0),
+                .init(color: palette.core, location: 0.16),
                 .init(color: palette.mid, location: 0.42),
-                .init(color: palette.edge, location: 0.76),
-                .init(color: palette.darkRim, location: 0.94),
-                .init(color: palette.darkRim, location: 1.0),
+                .init(color: palette.edge, location: 0.64),
+                .init(color: palette.dark, location: 0.78),
+                .init(color: palette.dark.opacity(0.64), location: 0.86),
+                .init(color: palette.halo.opacity(0.22), location: 0.94),
+                .init(color: Color.clear, location: 1.0),
             ],
             center: UnitPoint(x: 0.42, y: 0.38),
             startRadius: 0,
-            endRadius: 31
+            endRadius: 30
+        )
+    }
+
+    private var darkCloud: RadialGradient {
+        RadialGradient(
+            stops: [
+                .init(color: palette.dark.opacity(0.34), location: 0.0),
+                .init(color: palette.edge.opacity(0.16), location: 0.45),
+                .init(color: Color.clear, location: 1.0),
+            ],
+            center: UnitPoint(x: 0.60, y: 0.58),
+            startRadius: 0,
+            endRadius: 25
         )
     }
 
     private var innerGlow: RadialGradient {
         RadialGradient(
             stops: [
-                .init(color: palette.core.opacity(0.94), location: 0.0),
-                .init(color: palette.halo.opacity(0.56), location: 0.38),
+                .init(color: palette.core.opacity(0.82), location: 0.0),
+                .init(color: palette.halo.opacity(0.28), location: 0.52),
                 .init(color: Color.clear, location: 1.0),
             ],
-            center: UnitPoint(x: 0.44, y: 0.40),
+            center: UnitPoint(x: 0.42, y: 0.38),
             startRadius: 0,
-            endRadius: 20
+            endRadius: 18
         )
     }
 
-    private func startBreathing() {
-        phase = false
-        guard !isStatic else { return }
-        DispatchQueue.main.async {
-            withAnimation(.easeInOut(duration: period / 2).repeatForever(autoreverses: true)) {
-                phase = true
-            }
-        }
+    private var softHighlight: RadialGradient {
+        RadialGradient(
+            stops: [
+                .init(color: Color.white.opacity(0.32), location: 0.0),
+                .init(color: Color.white.opacity(0.10), location: 0.42),
+                .init(color: Color.clear, location: 1.0),
+            ],
+            center: .center,
+            startRadius: 0,
+            endRadius: 11
+        )
     }
 
     private func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color {
