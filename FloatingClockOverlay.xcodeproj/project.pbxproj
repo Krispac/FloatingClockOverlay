@@ -10,49 +10,45 @@
 		AA000000000000000000020A /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000010A /* main.swift */; };
 		AA000000000000000000021A /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000011A /* AppDelegate.swift */; };
 		AA000000000000000000022A /* ClockWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000012A /* ClockWindowController.swift */; };
-		AA000000000000000000023A /* ClockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000013A /* ClockView.swift */; };
 
-		618B252B52524D73A39996E9 /* ScreenSampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0987939BFD5C4DC4930A7118 /* ScreenSampler.swift */; };		AA000000000000000000024A /* ClockSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000016A /* ClockSettings.swift */; };
+		AA000000000000000000024A /* ClockSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000016A /* ClockSettings.swift */; };
 		DD00000000000000000001AA /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD00000000000000000001BB /* Updater.swift */; };
 		BB00000000000000000001AA /* InstallTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB00000000000000000001BB /* InstallTracker.swift */; };
 		AA000000000000000000025A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000017A /* SettingsView.swift */; };
 		AA000000000000000000026A /* SettingsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000018A /* SettingsWindowController.swift */; };
-		AA0000000000000000000B0A /* OverlayMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000C0A /* OverlayMode.swift */; };
 		AA0000000000000000000B1A /* TimeController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000C1A /* TimeController.swift */; };
-		AA0000000000000000000B2A /* TimerStopwatchControlsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000C2A /* TimerStopwatchControlsView.swift */; };
 		AA0000000000000000000B3A /* UserNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000C3A /* UserNotifications.framework */; };
-		AA0000000000000000000D0A /* Theme.swift in Sources */            = {isa = PBXBuildFile; fileRef = AA0000000000000000000E0A /* Theme.swift */; };
-		BB0000000000000000000001 /* AnimatedThemeBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000002 /* AnimatedThemeBackground.swift */; };
-		BB0000000000000000000003 /* WeatherService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000004 /* WeatherService.swift */; };
 		AA0000000000000000000D1A /* Assets.xcassets in Resources */      = {isa = PBXBuildFile; fileRef = AA0000000000000000000E1A /* Assets.xcassets */; };
 		CC00000000000000000001AA /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000004AA /* Localizable.strings */; };
+		AA0000000000000000000F1A /* ClockV2View.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000F0A /* ClockV2View.swift */; };
+		AA0000000000000000000F3A /* OxaniumRoman-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000F2A /* OxaniumRoman-Regular.ttf */; };
+		AA0000000000000000000F4A /* OFL-Oxanium.txt in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000F5A /* OFL-Oxanium.txt */; };
+		AA0000000000000000000F6A /* V2LayoutMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000F7A /* V2LayoutMath.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		AA000000000000000000010A /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		AA000000000000000000011A /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		AA000000000000000000012A /* ClockWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClockWindowController.swift; sourceTree = "<group>"; };
-		AA000000000000000000013A /* ClockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClockView.swift; sourceTree = "<group>"; };
 
-		0987939BFD5C4DC4930A7118 /* ScreenSampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenSampler.swift; sourceTree = "<group>"; };		AA000000000000000000016A /* ClockSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClockSettings.swift; sourceTree = "<group>"; };
+		AA000000000000000000016A /* ClockSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClockSettings.swift; sourceTree = "<group>"; };
 		DD00000000000000000001BB /* Updater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updater.swift; sourceTree = "<group>"; };
 		BB00000000000000000001BB /* InstallTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallTracker.swift; sourceTree = "<group>"; };
 		AA000000000000000000017A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		AA000000000000000000018A /* SettingsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowController.swift; sourceTree = "<group>"; };
 		AA000000000000000000014A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		AA0000000000000000000C0A /* OverlayMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayMode.swift; sourceTree = "<group>"; };
 		AA0000000000000000000C1A /* TimeController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeController.swift; sourceTree = "<group>"; };
-		AA0000000000000000000C2A /* TimerStopwatchControlsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerStopwatchControlsView.swift; sourceTree = "<group>"; };
 		AA0000000000000000000C3A /* UserNotifications.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotifications.framework; path = System/Library/Frameworks/UserNotifications.framework; sourceTree = SDKROOT; };
-		AA0000000000000000000E0A /* Theme.swift */      = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift;      path = Theme.swift;      sourceTree = "<group>"; };
-		BB0000000000000000000002 /* AnimatedThemeBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimatedThemeBackground.swift; sourceTree = "<group>"; };
-		BB0000000000000000000004 /* WeatherService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherService.swift; sourceTree = "<group>"; };
 		AA0000000000000000000E1A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog;   path = Assets.xcassets;  sourceTree = "<group>"; };
 		AA000000000000000000015A /* FloatingClockOverlay.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FloatingClockOverlay.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CC00000000000000000001BB /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		CC00000000000000000002BB /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/Localizable.strings; sourceTree = "<group>"; };
 		CC00000000000000000003BB /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/Localizable.strings; sourceTree = "<group>"; };
 		CC00000000000000000004BB /* hi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = hi; path = hi.lproj/Localizable.strings; sourceTree = "<group>"; };
+		AA0000000000000000000F0A /* ClockV2View.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClockV2View.swift; sourceTree = "<group>"; };
+		AA0000000000000000000F2A /* OxaniumRoman-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/OxaniumRoman-Regular.ttf; sourceTree = "<group>"; };
+		AA0000000000000000000F5A /* OFL-Oxanium.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/OFL-Oxanium.txt; sourceTree = "<group>"; };
+		AA0000000000000000000F7A /* V2LayoutMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = V2LayoutMath.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -81,20 +77,17 @@
 				AA000000000000000000010A /* main.swift */,
 				AA000000000000000000011A /* AppDelegate.swift */,
 				AA000000000000000000012A /* ClockWindowController.swift */,
-				AA000000000000000000013A /* ClockView.swift */,
-				0987939BFD5C4DC4930A7118 /* ScreenSampler.swift */,
 				BB00000000000000000001BB /* InstallTracker.swift */,
 				DD00000000000000000001BB /* Updater.swift */,
 				AA000000000000000000016A /* ClockSettings.swift */,
 				AA000000000000000000017A /* SettingsView.swift */,
 				AA000000000000000000018A /* SettingsWindowController.swift */,
-				AA0000000000000000000E0A /* Theme.swift */,
-				BB0000000000000000000002 /* AnimatedThemeBackground.swift */,
-				BB0000000000000000000004 /* WeatherService.swift */,
 				AA0000000000000000000E1A /* Assets.xcassets */,
-				AA0000000000000000000C0A /* OverlayMode.swift */,
 				AA0000000000000000000C1A /* TimeController.swift */,
-				AA0000000000000000000C2A /* TimerStopwatchControlsView.swift */,
+				AA0000000000000000000F0A /* ClockV2View.swift */,
+				AA0000000000000000000F7A /* V2LayoutMath.swift */,
+				AA0000000000000000000F2A /* OxaniumRoman-Regular.ttf */,
+				AA0000000000000000000F5A /* OFL-Oxanium.txt */,
 				AA000000000000000000014A /* Info.plist */,
 				CC00000000000000000004AA /* Localizable.strings */,
 			);
@@ -186,6 +179,8 @@
 			files = (
 				AA0000000000000000000D1A /* Assets.xcassets in Resources */,
 				CC00000000000000000001AA /* Localizable.strings in Resources */,
+				AA0000000000000000000F3A /* OxaniumRoman-Regular.ttf in Resources */,
+				AA0000000000000000000F4A /* OFL-Oxanium.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -199,19 +194,14 @@
 				AA000000000000000000020A /* main.swift in Sources */,
 				AA000000000000000000021A /* AppDelegate.swift in Sources */,
 				AA000000000000000000022A /* ClockWindowController.swift in Sources */,
-				AA000000000000000000023A /* ClockView.swift in Sources */,
-				618B252B52524D73A39996E9 /* ScreenSampler.swift in Sources */,
 				BB00000000000000000001AA /* InstallTracker.swift in Sources */,
 				DD00000000000000000001AA /* Updater.swift in Sources */,
 				AA000000000000000000024A /* ClockSettings.swift in Sources */,
 				AA000000000000000000025A /* SettingsView.swift in Sources */,
 				AA000000000000000000026A /* SettingsWindowController.swift in Sources */,
-				AA0000000000000000000B0A /* OverlayMode.swift in Sources */,
 				AA0000000000000000000B1A /* TimeController.swift in Sources */,
-				AA0000000000000000000B2A /* TimerStopwatchControlsView.swift in Sources */,
-				AA0000000000000000000D0A /* Theme.swift in Sources */,
-				BB0000000000000000000001 /* AnimatedThemeBackground.swift in Sources */,
-				BB0000000000000000000003 /* WeatherService.swift in Sources */,
+				AA0000000000000000000F1A /* ClockV2View.swift in Sources */,
+				AA0000000000000000000F6A /* V2LayoutMath.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

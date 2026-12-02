@@ -4,9 +4,8 @@ import UserNotifications
 import AppKit
 
 enum TimerRunState   { case idle, running, paused, finished, breakRunning, breakPaused }
-enum StopwatchRunState { case idle, running, paused }
 
-// Single source of truth for timer and stopwatch state.
+// Single source of truth for the work timer and the break countdown.
 // Accuracy: uses Date arithmetic, not tick-counting.
 final class TimeController: ObservableObject {
     static let shared = TimeController()
@@ -24,14 +23,6 @@ final class TimeController: ObservableObject {
     private var breakPausedRemaining:   TimeInterval = 0
     private var overdueGongPlayed       = false
 
-    // MARK: - Stopwatch
-    @Published private(set) var stopwatchState:   StopwatchRunState = .idle
-    @Published private(set) var stopwatchElapsed: TimeInterval      = 0
-    @Published private(set) var laps:             [TimeInterval]    = []
-
-    // startDate is adjusted so Date().timeIntervalSince(startDate) == total elapsed
-    private var stopwatchStartDate: Date?
-
     // MARK: - Tick
     private var tickSink: AnyCancellable?
     private var soundSettingSink: AnyCancellable?
@@ -46,7 +37,7 @@ final class TimeController: ObservableObject {
             .autoconnect()
             .sink { [weak self] _ in self?.tick() }
 
-        soundSettingSink = ClockSettings.shared.$timerSoundEnabled
+        soundSettingSink = ClockSettings.shared.$gongEnabled
             .dropFirst()
             .receive(on: DispatchQueue.main)
             .sink { enabled in
@@ -97,6 +88,12 @@ final class TimeController: ObservableObject {
             break
         }
 
+        // A break can be interrupted by a crash or a manual quit. If no break
+        // state came back, do not leave the work counter paused forever.
+        if !isOnBreak && ClockSettings.shared.workBreakStartedAt > 0 {
+            ClockSettings.shared.workBreakStartedAt = 0
+        }
+
         #if DEBUG
         d.set(state, forKey: "timerRestoreAppliedState")
         d.set(remaining, forKey: "timerRestoreAppliedRemaining")
@@ -116,7 +113,7 @@ final class TimeController: ObservableObject {
                 timerState           = .finished
                 overdueGongPlayed    = false
                 sendTimerNotification()
-                if ClockSettings.shared.timerSoundEnabled {
+                if ClockSettings.shared.gongEnabled {
                     GentleGong.shared.play()
                 }
             } else {
@@ -131,9 +128,9 @@ final class TimeController: ObservableObject {
             }
         } else if timerState == .finished, let finished = timerFinishedAt {
             timerOvertime = Date().timeIntervalSince(finished)
-            if !overdueGongPlayed, timerOvertime >= 15 * 60 {
+            if !overdueGongPlayed, timerOvertime >= TimeInterval(ClockSettings.shared.breakGraceMinutes * 60) {
                 overdueGongPlayed = true
-                if ClockSettings.shared.timerSoundEnabled {
+                if ClockSettings.shared.gongEnabled {
                     GentleGong.shared.playOverdue()
                 }
                 #if DEBUG
@@ -142,10 +139,6 @@ final class TimeController: ObservableObject {
                       forKey: "overdueGongTriggeredCount")
                 #endif
             }
-        }
-        // Stopwatch
-        if stopwatchState == .running, let start = stopwatchStartDate {
-            stopwatchElapsed = Date().timeIntervalSince(start)
         }
     }
 
@@ -184,27 +177,12 @@ final class TimeController: ObservableObject {
         timerRemaining       = d
         timerState           = .idle
         GentleGong.shared.stop()
-    }
-
-    // Called when the user edits the H/M/S fields (only takes effect when idle/finished).
-    func updateTimerDuration() {
-        guard timerState == .idle || timerState == .finished else { return }
-        let wasFinished      = timerState == .finished
-        let d                = settingsDuration
-        timerPausedRemaining = d
-        timerRemaining       = d
-        timerFinishedAt      = nil
-        timerOvertime        = 0
-        overdueGongPlayed    = false
-        if wasFinished {
-            timerState = .idle
-            GentleGong.shared.stop()
-        }
+        ClockSettings.shared.endWorkPause()
     }
 
     private var settingsDuration: TimeInterval {
         let s = ClockSettings.shared
-        return TimeInterval(s.timerHours * 3600 + s.timerMinutes * 60 + s.timerSeconds)
+        return TimeInterval(max(1, s.workBeforeBreakMinutes) * 60)
     }
 
     // MARK: - Break Controls
@@ -235,6 +213,7 @@ final class TimeController: ObservableObject {
         timerRemaining       = duration
         breakEndDate         = Date().addingTimeInterval(duration)
         timerState           = .breakRunning
+        ClockSettings.shared.beginWorkPause()
     }
 
     func breakPause() {
@@ -255,7 +234,7 @@ final class TimeController: ObservableObject {
         timerState   = .breakRunning
     }
 
-    private func finishBreak() {
+    func finishBreak() {
         breakEndDate         = nil
         breakPausedRemaining = 0
         overdueGongPlayed    = false
@@ -263,40 +242,17 @@ final class TimeController: ObservableObject {
         timerPausedRemaining = d
         timerRemaining       = d
         timerState           = .idle
+        ClockSettings.shared.endWorkPause()
         // No gong by default: the problem is missed breaks, not long ones.
-        if ClockSettings.shared.breakEndSoundEnabled {
+        if ClockSettings.shared.breakEndSoundEnabled && ClockSettings.shared.gongEnabled {
             GentleGong.shared.play()
         }
     }
 
-    // MARK: - Stopwatch Controls
-
-    func stopwatchStart() {
-        guard stopwatchState != .running else { return }
-        // Shift the start date so that elapsed = Date() - startDate at any future moment
-        stopwatchStartDate = Date().addingTimeInterval(-stopwatchElapsed)
-        stopwatchState     = .running
-    }
-
-    func stopwatchPause() {
-        guard stopwatchState == .running, let start = stopwatchStartDate else { return }
-        stopwatchElapsed   = Date().timeIntervalSince(start)
-        stopwatchStartDate = nil
-        stopwatchState     = .paused
-    }
-
-    func stopwatchReset() {
-        stopwatchStartDate = nil
-        stopwatchElapsed   = 0
-        laps               = []
-        stopwatchState     = .idle
-    }
-
-    // Records elapsed time of the current lap split.
-    func stopwatchLap() {
-        guard stopwatchState == .running else { return }
-        // Store cumulative; UI computes per-lap splits.
-        laps.append(stopwatchElapsed)
+    /// Explicit escape hatch for the long-press gesture on the break dial.
+    func endBreakEarly() {
+        guard timerState == .breakRunning || timerState == .breakPaused else { return }
+        finishBreak()
     }
 
     // MARK: - Notifications
@@ -307,8 +263,8 @@ final class TimeController: ObservableObject {
 
     private func sendTimerNotification() {
         let content       = UNMutableNotificationContent()
-        content.title     = "Timer Finished"
-        content.body      = "Your countdown timer has reached zero."
+        content.title     = "Czas na przerwę"
+        content.body      = "Timer dobiegł końca. Kliknij tarczę, gdy będziesz gotowy zacząć przerwę."
         // The app plays its own gentle low gong. Keeping the system
         // notification silent avoids a second, harsher alert.
         content.sound     = nil
@@ -316,7 +272,6 @@ final class TimeController: ObservableObject {
         UNUserNotificationCenter.current().add(req)
     }
 }
-
 // MARK: - Gentle meditation gong
 
 // Low, warm yoga-room gong strikes (A2). The finish reminder uses two strikes
@@ -339,15 +294,21 @@ final class GentleGong {
 
     func play() {
         stop()
-        playStrike(volume: normalVolume)
-        scheduleSecondStrike(after: 10, volume: normalVolume)
+        let volume = normalVolume * volumeScale
+        playStrike(volume: volume)
+        scheduleSecondStrike(after: 10, volume: volume)
     }
 
     /// A clearer reminder that the grace period for starting a break is over.
     func playOverdue() {
         stop()
-        playStrike(volume: overdueVolume)
-        scheduleSecondStrike(after: 7, volume: overdueVolume)
+        let volume = overdueVolume * volumeScale
+        playStrike(volume: volume)
+        scheduleSecondStrike(after: 7, volume: volume)
+    }
+
+    private var volumeScale: Float {
+        Float(min(max(ClockSettings.shared.gongVolume, 0), 1))
     }
 
     private func scheduleSecondStrike(after delay: TimeInterval, volume: Float) {
@@ -464,23 +425,5 @@ final class GentleGong {
             withUnsafeBytes(of: &littleEndian) { data.append(contentsOf: $0) }
         }
         return data
-    }
-}
-
-// MARK: - TimeInterval Display
-
-extension TimeInterval {
-    // HH:MM:SS (integer seconds)
-    var hmsString: String {
-        let t = Int(max(0, self))
-        return String(format: "%02d:%02d:%02d", t / 3600, (t % 3600) / 60, t % 60)
-    }
-
-    // MM:SS (for laps < 1 hour)
-    var mmssString: String {
-        let t = Int(max(0, self))
-        return t < 3600
-            ? String(format: "%02d:%02d", t / 60, t % 60)
-            : hmsString
     }
 }

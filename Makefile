@@ -5,6 +5,8 @@ BUILD_DIR = build
 APP_DIR   = $(BUILD_DIR)/Build/Products/Debug
 APP_PATH  = $(APP_DIR)/$(APP_NAME).app
 ARCHIVE   = $(BUILD_DIR)/$(APP_NAME).xcarchive
+INSTALL_DIR ?= $(HOME)/Applications
+INSTALLED_APP = $(INSTALL_DIR)/$(APP_NAME).app
 
 # A stable local certificate keeps macOS privacy grants (Screen Recording) across
 # rebuilds; ad-hoc signatures change every build and silently revoke them.
@@ -52,31 +54,31 @@ icons:
 	@swift scripts/create_icon.swift
 	@echo "→ Run 'make build' to pick up the new icons."
 
-# ── Install into /Applications ────────────────────────────────────────────────
+# ── Install into the user's Applications folder ───────────────────────────────
 # Uses ditto (preserves macOS metadata) then registers with LaunchServices.
 install-local: build
-	@echo "→ Installing to /Applications (may prompt for your password)…"
-	@sudo rm -rf "/Applications/$(APP_NAME).app"
-	@sudo ditto "$(APP_PATH)" "/Applications/$(APP_NAME).app"
-	@sudo xattr -cr "/Applications/$(APP_NAME).app" 2>/dev/null || true
-	@sudo codesign --force --deep --sign "$(SIGN_ID)" "/Applications/$(APP_NAME).app" 2>/dev/null || true
+	@echo "→ Installing to $(INSTALL_DIR)…"
+	@mkdir -p "$(INSTALL_DIR)"
+	@ditto "$(APP_PATH)" "$(INSTALLED_APP)"
+	@xattr -cr "$(INSTALLED_APP)" 2>/dev/null || true
+	@codesign --force --deep --sign "$(SIGN_ID)" "$(INSTALLED_APP)" 2>/dev/null || true
 	@/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
-		-f "/Applications/$(APP_NAME).app" 2>/dev/null || true
-	@echo "✓ Installed: /Applications/$(APP_NAME).app"
+		-f "$(INSTALLED_APP)" 2>/dev/null || true
+	@echo "✓ Installed: $(INSTALLED_APP)"
 	@echo "  The icon will appear in Launchpad after the next Dock refresh."
 
-# ── Release build → /Applications, signed with the stable local certificate ───
+# ── Release build → user Applications, signed with the stable local certificate ─
 install-release:
 	xcodebuild archive -project $(PROJECT) -scheme $(SCHEME) -configuration Release \
 		-archivePath "$(ARCHIVE)" -quiet
 	@pkill -x $(APP_NAME) 2>/dev/null || true
 	@sleep 1
-	@rm -rf "/Applications/$(APP_NAME).app"
-	@cp -R "$(ARCHIVE)/Products/Applications/$(APP_NAME).app" /Applications/
+	@mkdir -p "$(INSTALL_DIR)"
+	@ditto "$(ARCHIVE)/Products/Applications/$(APP_NAME).app" "$(INSTALLED_APP)"
 	@codesign --force --deep --preserve-metadata=entitlements,flags,identifier \
-		--sign "$(SIGN_ID)" "/Applications/$(APP_NAME).app"
-	@echo "✓ Installed release build, signed with: $(SIGN_ID)"
-	@open "/Applications/$(APP_NAME).app"
+		--sign "$(SIGN_ID)" "$(INSTALLED_APP)"
+	@echo "✓ Installed release build to $(INSTALLED_APP), signed with: $(SIGN_ID)"
+	@open "$(INSTALLED_APP)"
 
 # ── Create distributable ZIP (preserves macOS app bundle metadata) ────────────
 package: build

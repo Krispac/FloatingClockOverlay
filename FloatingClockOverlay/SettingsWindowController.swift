@@ -10,7 +10,8 @@ class SettingsWindowController: NSWindowController, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = "Floating Clock Overlay"
+        window.title = "Ustawienia zegara"
+        window.appearance = NSAppearance(named: .darkAqua)
         window.titlebarAppearsTransparent = false
         window.center()
         window.setFrameAutosaveName("FloatingClockSettings")
