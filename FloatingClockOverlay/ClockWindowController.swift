@@ -276,7 +276,11 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
         window.isMovableByWindowBackground = !s.isCollapsed
         window.hasShadow = !s.isCollapsed
         window.ignoresMouseEvents = passThrough
-        window.alphaValue = (s.isClickThrough && !interactionRequired) ? 0.86 : 0.92
+        if s.isCollapsed {
+            window.alphaValue = s.isClickThrough ? 0.90 : 1.0
+        } else {
+            window.alphaValue = (s.isClickThrough && !interactionRequired) ? 0.86 : 0.92
+        }
         if passThrough { hideBar() }
     }
 

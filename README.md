@@ -16,7 +16,9 @@ upstream licence and adds the personal v2 interface and work/break model.
 - Work dial: elapsed work today, rounded **down** to full 15 minutes, plus the
   start time. During a break it shows the label **pauza**.
 - Timer dial: click to start / pause / resume. When it reaches zero, click
-  again to begin the break. The 15-minute grace window counts down in red.
+  again to begin the break. The red grace counter counts up from zero and
+  keeps running after 15 minutes, so the delay is always visible; the
+  overdue gong still fires when that window ends.
 - A long press on the break dial for one second ends the break early.
 - Clock dial: current `HH:mm`.
 - A separate control bar appears after ~0.4 s of hover, disappears ~0.8 s

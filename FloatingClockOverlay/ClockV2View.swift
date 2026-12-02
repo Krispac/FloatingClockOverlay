@@ -427,9 +427,9 @@ struct TimerDialView: View {
     private var isBreak: Bool { tc.isOnBreak }
     private var isReady: Bool { tc.timerState == .idle }
 
-    private var remaining: TimeInterval {
+    private var displayedTime: TimeInterval {
         if isAlert {
-            return max(0, TimeInterval(s.breakGraceMinutes * 60) - tc.timerOvertime)
+            return max(0, tc.timerOvertime)
         }
         return tc.timerRemaining
     }
@@ -438,14 +438,14 @@ struct TimerDialView: View {
         if isReady { return nil }
         if isAlert {
             let total = max(1, Double(s.breakGraceMinutes * 60))
-            return remaining / total
+            return min(1, displayedTime / total)
         }
         if isBreak {
             let total = max(1, Double(s.breakMinutes * 60))
-            return remaining / total
+            return displayedTime / total
         }
         let total = max(1, Double(s.workBeforeBreakMinutes * 60))
-        return remaining / total
+        return displayedTime / total
     }
 
     private var ringColor: Color {
@@ -501,7 +501,7 @@ struct TimerDialView: View {
                     Circle().fill(V2.Palette.alertFill)
                 }
                 VStack(spacing: 1) {
-                    Text(V2Format.mmss(remaining))
+                    Text(V2Format.mmss(displayedTime))
                         .font(V2.digits(digitSize))
                         .tracking(V2.tracking(digitSize))
                         .foregroundStyle(isAlert ? Color(hex: "E6D6DA") : V2.Palette.digits)
@@ -655,6 +655,53 @@ struct StartTimeEditorView: View {
 
 // MARK: - Nebula orb
 
+private struct NebulaBlob: Shape {
+    var phase: Double
+    var irregularity: Double
+    var lobes: Int = 14
+
+    var animatableData: Double {
+        get { phase }
+        set { phase = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let count = max(8, lobes)
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        let base = min(rect.width, rect.height) * 0.5 * 0.94
+        var points: [CGPoint] = []
+        points.reserveCapacity(count)
+
+        for index in 0..<count {
+            let angle = Double(index) / Double(count) * 2 * Double.pi
+            let shape = sin(3 * angle + phase) * 0.65
+                + sin(5 * angle - phase * 1.35) * 0.25
+                + cos(7 * angle + phase * 0.7) * 0.10
+            let radius = base * (1 + CGFloat(irregularity) * CGFloat(shape))
+            points.append(
+                CGPoint(
+                    x: center.x + radius * CGFloat(cos(angle)),
+                    y: center.y + radius * CGFloat(sin(angle))
+                )
+            )
+        }
+
+        func midpoint(_ first: CGPoint, _ second: CGPoint) -> CGPoint {
+            CGPoint(x: (first.x + second.x) * 0.5, y: (first.y + second.y) * 0.5)
+        }
+
+        var path = Path()
+        path.move(to: midpoint(points[count - 1], points[0]))
+        for index in 0..<count {
+            let current = points[index]
+            let next = points[(index + 1) % count]
+            path.addQuadCurve(to: midpoint(current, next), control: current)
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
 struct NebulaOrbView: View {
     @ObservedObject private var tc = TimeController.shared
     @ObservedObject private var s = ClockSettings.shared
@@ -667,48 +714,56 @@ struct NebulaOrbView: View {
         let halo: Color
     }
 
+    private struct OrbMotion {
+        let breath: Double
+        let swayX: Double
+        let swayY: Double
+        let wobble: Double
+        let shapePhase: Double
+    }
+
     private var palette: OrbPalette {
         switch tc.timerState {
         case .running:
             return OrbPalette(
-                core: rgb(168, 203, 234),
-                mid: rgb(98, 152, 202),
-                edge: rgb(42, 78, 124),
-                dark: rgb(28, 50, 82),
-                halo: rgb(196, 229, 252)
+                core: rgb(132, 196, 255),
+                mid: rgb(35, 124, 235),
+                edge: rgb(20, 75, 154),
+                dark: rgb(10, 43, 95),
+                halo: rgb(105, 200, 255)
             )
         case .finished:
             return OrbPalette(
-                core: rgb(236, 195, 204),
-                mid: rgb(188, 96, 111),
-                edge: rgb(89, 44, 55),
-                dark: rgb(51, 21, 29),
-                halo: rgb(249, 188, 197)
+                core: rgb(255, 170, 182),
+                mid: rgb(239, 77, 104),
+                edge: rgb(151, 33, 55),
+                dark: rgb(86, 19, 35),
+                halo: rgb(255, 150, 170)
             )
         case .breakRunning, .breakPaused:
             if s.breakColorIsGreen {
                 return OrbPalette(
-                    core: rgb(203, 238, 224),
-                    mid: rgb(86, 180, 133),
-                    edge: rgb(32, 78, 56),
-                    dark: rgb(15, 38, 27),
-                    halo: rgb(171, 237, 205)
+                    core: rgb(162, 249, 203),
+                    mid: rgb(42, 202, 119),
+                    edge: rgb(20, 108, 63),
+                    dark: rgb(9, 57, 34),
+                    halo: rgb(112, 250, 177)
                 )
             }
             return OrbPalette(
-                core: rgb(246, 234, 198),
-                mid: rgb(186, 159, 91),
-                edge: rgb(78, 64, 30),
-                dark: rgb(43, 35, 14),
-                halo: rgb(244, 224, 166)
+                core: rgb(255, 229, 135),
+                mid: rgb(219, 173, 51),
+                edge: rgb(116, 81, 18),
+                dark: rgb(65, 44, 7),
+                halo: rgb(255, 226, 125)
             )
         case .idle, .paused:
             return OrbPalette(
-                core: rgb(163, 193, 222),
-                mid: rgb(71, 105, 146),
-                edge: rgb(28, 55, 88),
-                dark: rgb(16, 32, 56),
-                halo: rgb(143, 181, 221)
+                core: rgb(160, 199, 236),
+                mid: rgb(63, 104, 160),
+                edge: rgb(23, 58, 102),
+                dark: rgb(12, 36, 72),
+                halo: rgb(128, 182, 238)
             )
         }
     }
@@ -722,57 +777,136 @@ struct NebulaOrbView: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: isStatic)) { timeline in
-            let breath = breath(at: timeline.date)
+        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: isStatic)) { timeline in
+            let motion = motion(at: timeline.date)
             ZStack {
-                Circle()
+                NebulaBlob(
+                    phase: motion.shapePhase * 0.45,
+                    irregularity: 0.10
+                )
                     .fill(outerHaze)
-                    .frame(width: V2.Size.orbWindow, height: V2.Size.orbWindow)
-                    .blur(radius: 2.4)
-                    .scaleEffect(0.95 + 0.08 * breath)
-                    .opacity(0.40 + 0.42 * breath)
+                    .frame(width: 80, height: 78)
+                    .blur(radius: 7)
+                    .scaleEffect(
+                        x: 0.94 + 0.14 * motion.breath + 0.06 * motion.swayX,
+                        y: 0.94 + 0.13 * motion.breath - 0.05 * motion.swayY
+                    )
+                    .rotationEffect(.degrees(3.2 * motion.wobble))
+                    .opacity(0.36 + 0.46 * motion.breath)
 
-                Circle()
-                    .fill(lightRing)
-                    .frame(width: 72, height: 72)
-                    .blur(radius: 4.5)
-                    .scaleEffect(0.96 + 0.07 * breath)
-                    .opacity(0.36 + 0.34 * breath)
+                NebulaBlob(
+                    phase: motion.shapePhase * 0.72 + 1.2,
+                    irregularity: 0.085
+                )
+                    .fill(haloMist)
+                    .frame(width: 70, height: 68)
+                    .blur(radius: 6)
+                    .scaleEffect(
+                        x: 0.95 + 0.11 * motion.breath + 0.04 * motion.swayY,
+                        y: 0.95 + 0.10 * motion.breath - 0.04 * motion.swayX
+                    )
+                    .rotationEffect(.degrees(-2.2 * motion.wobble))
+                    .opacity(0.26 + 0.36 * motion.breath)
 
-                Circle()
+                Ellipse()
+                    .fill(lightWisp)
+                    .frame(width: 46, height: 38)
+                    .blur(radius: 10)
+                    .offset(
+                        x: 5.5 * motion.swayX + 1.5 * motion.wobble,
+                        y: -4.5 * motion.swayY - 1.0 * motion.wobble
+                    )
+                    .scaleEffect(
+                        x: 0.94 + 0.12 * motion.wobble,
+                        y: 0.93 + 0.10 * motion.breath
+                    )
+                    .rotationEffect(.degrees(4.0 * motion.wobble))
+                    .opacity(0.14 + 0.18 * motion.breath)
+
+                NebulaBlob(
+                    phase: motion.shapePhase * 0.95 + 0.4,
+                    irregularity: 0.055
+                )
                     .fill(orbGradient)
-                    .frame(width: 58, height: 58)
-                    .blur(radius: 2.6)
+                    .frame(width: 58, height: 55)
+                    .blur(radius: 3.2)
+                    .scaleEffect(
+                        x: 0.97 + 0.09 * motion.breath + 0.045 * motion.swayX,
+                        y: 0.97 + 0.08 * motion.breath - 0.040 * motion.swayY
+                    )
+                    .rotationEffect(.degrees(2.4 * motion.wobble))
 
-                Circle()
+                NebulaBlob(
+                    phase: -motion.shapePhase * 0.62 + 2.0,
+                    irregularity: 0.12
+                )
                     .fill(darkCloud)
-                    .frame(width: 50, height: 50)
-                    .blur(radius: 8)
-                    .offset(x: 4, y: 7)
-                    .opacity(isStatic ? 0.24 : 0.28 + 0.07 * breath)
+                    .frame(width: 46, height: 42)
+                    .blur(radius: 9.5)
+                    .offset(
+                        x: 3.2 + 2.2 * motion.swayX,
+                        y: 4.2 + 1.8 * motion.swayY
+                    )
+                    .scaleEffect(
+                        x: 1.0 + 0.06 * motion.wobble,
+                        y: 1.0 - 0.04 * motion.wobble
+                    )
+                    .rotationEffect(.degrees(-3.5 * motion.wobble))
+                    .opacity(isStatic ? 0.18 : 0.18 + 0.06 * motion.breath)
 
-                Circle()
+                NebulaBlob(
+                    phase: motion.shapePhase * 0.6 + 3.0,
+                    irregularity: 0.10
+                )
                     .fill(innerGlow)
-                    .frame(width: 36, height: 36)
-                    .blur(radius: 5)
-                    .scaleEffect(0.88 + 0.18 * breath)
-                    .opacity(0.38 + 0.46 * breath)
+                    .frame(width: 38, height: 34)
+                    .blur(radius: 6)
+                    .scaleEffect(
+                        x: 0.82 + 0.24 * motion.breath + 0.05 * motion.swayY,
+                        y: 0.82 + 0.22 * motion.breath - 0.05 * motion.swayX
+                    )
+                    .offset(
+                        x: -1.6 * motion.swayY,
+                        y: -1.6 * motion.swayX
+                    )
+                    .rotationEffect(.degrees(4.5 * motion.wobble))
+                    .opacity(0.30 + 0.58 * motion.breath)
 
                 Circle()
                     .fill(softHighlight)
                     .frame(width: 22, height: 22)
                     .blur(radius: 6)
-                    .offset(x: -6, y: -8)
-                    .opacity(0.18 + 0.20 * breath)
+                    .offset(
+                        x: -6.0 + 1.5 * motion.swayX,
+                        y: -8.0 + 1.5 * motion.swayY
+                    )
+                    .opacity(0.14 + 0.24 * motion.breath)
             }
         }
         .frame(width: V2.Size.orbWindow, height: V2.Size.orbWindow)
     }
 
-    private func breath(at date: Date) -> Double {
-        guard !isStatic else { return 0.35 }
+    private func motion(at date: Date) -> OrbMotion {
+        guard !isStatic else {
+            return OrbMotion(
+                breath: 0.34,
+                swayX: 0.12,
+                swayY: -0.08,
+                wobble: 0.10,
+                shapePhase: 0.8
+            )
+        }
         let time = date.timeIntervalSinceReferenceDate
-        return 0.5 - 0.5 * cos(2 * Double.pi * time / period)
+        let breath = 0.5 - 0.5 * cos(2 * Double.pi * time / period)
+        let shapePhase = sin(2 * Double.pi * time / 9.3) * 0.55
+            + cos(2 * Double.pi * time / 14.7) * 0.20
+        return OrbMotion(
+            breath: breath,
+            swayX: sin(2 * Double.pi * time / 8.1),
+            swayY: cos(2 * Double.pi * time / 10.7),
+            wobble: sin(2 * Double.pi * time / 6.4),
+            shapePhase: shapePhase
+        )
     }
 
     private var outerHaze: RadialGradient {
@@ -790,17 +924,18 @@ struct NebulaOrbView: View {
         )
     }
 
-    private var lightRing: RadialGradient {
+    private var haloMist: RadialGradient {
         RadialGradient(
             stops: [
-                .init(color: Color.clear, location: 0.46),
-                .init(color: palette.halo.opacity(0.48), location: 0.60),
-                .init(color: Color.white.opacity(0.20), location: 0.70),
-                .init(color: Color.clear, location: 0.82),
+                .init(color: Color.clear, location: 0.38),
+                .init(color: palette.halo.opacity(0.18), location: 0.56),
+                .init(color: palette.halo.opacity(0.34), location: 0.72),
+                .init(color: Color.white.opacity(0.12), location: 0.84),
+                .init(color: Color.clear, location: 1.0),
             ],
             center: .center,
             startRadius: 0,
-            endRadius: 36
+            endRadius: 35
         )
     }
 
@@ -832,6 +967,19 @@ struct NebulaOrbView: View {
             center: UnitPoint(x: 0.60, y: 0.58),
             startRadius: 0,
             endRadius: 25
+        )
+    }
+
+    private var lightWisp: RadialGradient {
+        RadialGradient(
+            stops: [
+                .init(color: palette.halo.opacity(0.18), location: 0.0),
+                .init(color: palette.mid.opacity(0.08), location: 0.54),
+                .init(color: Color.clear, location: 1.0),
+            ],
+            center: UnitPoint(x: 0.58, y: 0.44),
+            startRadius: 0,
+            endRadius: 24
         )
     }
 
