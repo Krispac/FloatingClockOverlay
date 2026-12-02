@@ -295,7 +295,8 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func hoverTick() {
-        guard let window, s.isVisible, !s.isCollapsed, !s.isClickThrough,
+        guard !V2UIState.shared.suppressesHoverBar,
+              let window, s.isVisible, !s.isCollapsed, !s.isClickThrough,
               window.isVisible, NSEvent.pressedMouseButtons == 0 else {
             hideBar()
             hoverShownAt = nil

@@ -19,10 +19,15 @@ upstream licence and adds the personal v2 interface and work/break model.
   again to begin the break. The red grace counter counts up from zero and
   keeps running after 15 minutes, so the delay is always visible; the
   overdue gong still fires when that window ends.
+- Double-click the timer dial to open its reset panel. It can set the full
+  work interval without starting it, or set it and start immediately; from a
+  break it returns to work instead of starting another break.
 - A long press on the break dial for one second ends the break early.
 - Clock dial: current `HH:mm`.
 - A separate control bar appears after ~0.4 s of hover, disappears ~0.8 s
   after leaving, and is placed on the screen edge farther from the clock.
+- The hover bar stays hidden while the work-start or timer-reset popover is
+  open, so it cannot cover an edit.
 - Right-clicking the clock opens the same actions as a native context menu.
 - A collapsed clock becomes a softly breathing nebula orb. Click the orb to
   expand; drag it to move it without expanding. Expanding keeps the orb’s

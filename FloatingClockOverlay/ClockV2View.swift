@@ -96,6 +96,18 @@ extension Notification.Name {
 final class V2UIState: ObservableObject {
     static let shared = V2UIState()
     @Published var breakHoldProgress: CGFloat = 0
+    @Published private(set) var suppressesHoverBar = false
+    private var popoverDepth = 0
+
+    func beginPopover() {
+        popoverDepth += 1
+        suppressesHoverBar = true
+    }
+
+    func endPopover() {
+        popoverDepth = max(0, popoverDepth - 1)
+        suppressesHoverBar = popoverDepth > 0
+    }
 }
 
 final class V2ClockTicker: ObservableObject {
@@ -422,6 +434,7 @@ struct TimerDialView: View {
     @ObservedObject private var s = ClockSettings.shared
     @ObservedObject private var tc = TimeController.shared
     @ObservedObject private var ui = V2UIState.shared
+    @State private var showReset = false
 
     private var isAlert: Bool { tc.timerState == .finished }
     private var isBreak: Bool { tc.isOnBreak }
@@ -484,6 +497,15 @@ struct TimerDialView: View {
         return 0.6 + 0.4 * wave
     }
 
+    private var timerGesture: some Gesture {
+        TapGesture(count: 2)
+            .onEnded { showReset = true }
+            .exclusively(
+                before: TapGesture(count: 1)
+                    .onEnded { primaryAction() }
+            )
+    }
+
     var body: some View {
         let digitSize: CGFloat = vertical ? 21 : 27
         let labelSize: CGFloat = vertical ? 11 : 12
@@ -518,7 +540,10 @@ struct TimerDialView: View {
         }
         .opacity(alertPulseOpacity)
         .contentShape(Circle())
-        .onTapGesture { primaryAction() }
+        .gesture(timerGesture)
+        .popover(isPresented: $showReset, arrowEdge: .bottom) {
+            TimerResetView()
+        }
         .onLongPressGesture(minimumDuration: 1.0, maximumDistance: 12, pressing: { pressing in
             guard isBreak else { return }
             if pressing {
@@ -540,6 +565,85 @@ struct TimerDialView: View {
         case .running:       tc.timerPause()
         case .finished:      tc.breakStart()
         case .breakRunning, .breakPaused: break
+        }
+    }
+}
+
+private struct TimerResetView: View {
+    @ObservedObject private var s = ClockSettings.shared
+    @ObservedObject private var tc = TimeController.shared
+    @Environment(\.dismiss) private var dismiss
+
+    private var duration: TimeInterval {
+        TimeInterval(max(1, s.workBeforeBreakMinutes) * 60)
+    }
+
+    private var durationText: String {
+        V2Format.mmss(duration)
+    }
+
+    private var explanation: String {
+        if tc.isOnBreak {
+            return "Zakończy przerwę i ustawi pełny czas pracy."
+        }
+        if tc.timerState == .finished {
+            return "Wróci do pracy z pełnym czasem, bez zaczynania przerwy."
+        }
+        return "Przywróci pełny czas pracy i zatrzyma bieżące odliczanie."
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Reset timera")
+                .font(.system(size: 12, weight: .regular))
+                .foregroundStyle(V2.Palette.secondary)
+
+            Text(explanation)
+                .font(.system(size: 11))
+                .foregroundStyle(V2.Palette.secondary.opacity(0.85))
+                .fixedSize(horizontal: false, vertical: true)
+
+            Button {
+                tc.timerReset()
+                dismiss()
+            } label: {
+                Text("Ustaw \(durationText)")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color(hex: "DCE6F5"))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 36)
+                    .background(Color(hex: "24406B"))
+                    .cornerRadius(8)
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                tc.timerReset()
+                tc.timerStart()
+                dismiss()
+            } label: {
+                Text("Ustaw \(durationText) i startuj")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color(hex: "C2D0E6"))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 36)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Color(hex: "2A4268"), lineWidth: 1)
+                    )
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(14)
+        .frame(width: 240)
+        .background(V2Material(material: .popover))
+        .background(V2.Palette.popoverTint)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .onAppear {
+            V2UIState.shared.beginPopover()
+        }
+        .onDisappear {
+            V2UIState.shared.endPopover()
         }
     }
 }
@@ -649,6 +753,10 @@ struct StartTimeEditorView: View {
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .onAppear {
             text = s.workStartClockString()
+            V2UIState.shared.beginPopover()
+        }
+        .onDisappear {
+            V2UIState.shared.endPopover()
         }
     }
 }
