@@ -19,9 +19,10 @@ upstream licence and adds the personal v2 interface and work/break model.
   again to begin the break. The red grace counter counts up from zero and
   keeps running after 15 minutes, so the delay is always visible; the
   overdue gong still fires when that window ends.
-- Double-click the timer dial to open its reset panel. It can set the full
-  work interval without starting it, or set it and start immediately; from a
-  break it returns to work instead of starting another break.
+- Double-click the timer dial to open its reset panel. The single reset action
+  restores the configured work interval from Settings without starting it;
+  from a break it returns to work instead of starting another break. Start the
+  timer manually when ready.
 - A long press on the break dial for one second ends the break early.
 - Clock dial: current `HH:mm`.
 - A separate control bar appears after ~0.4 s of hover, disappears ~0.8 s

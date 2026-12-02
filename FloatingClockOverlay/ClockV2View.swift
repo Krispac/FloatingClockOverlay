@@ -97,16 +97,15 @@ final class V2UIState: ObservableObject {
     static let shared = V2UIState()
     @Published var breakHoldProgress: CGFloat = 0
     @Published private(set) var suppressesHoverBar = false
-    private var popoverDepth = 0
+    private var openPopovers = Set<String>()
 
-    func beginPopover() {
-        popoverDepth += 1
-        suppressesHoverBar = true
-    }
-
-    func endPopover() {
-        popoverDepth = max(0, popoverDepth - 1)
-        suppressesHoverBar = popoverDepth > 0
+    func setPopover(_ id: String, open: Bool) {
+        if open {
+            openPopovers.insert(id)
+        } else {
+            openPopovers.remove(id)
+        }
+        suppressesHoverBar = !openPopovers.isEmpty
     }
 }
 
@@ -423,6 +422,12 @@ struct WorkDialView: View {
             }
             .padding(.horizontal, 6)
         }
+        .onChange(of: showStartEditor) { open in
+            V2UIState.shared.setPopover("workStart", open: open)
+        }
+        .onDisappear {
+            V2UIState.shared.setPopover("workStart", open: false)
+        }
     }
 }
 
@@ -557,6 +562,12 @@ struct TimerDialView: View {
             ui.breakHoldProgress = 0
             tc.endBreakEarly()
         })
+        .onChange(of: showReset) { open in
+            V2UIState.shared.setPopover("timerReset", open: open)
+        }
+        .onDisappear {
+            V2UIState.shared.setPopover("timerReset", open: false)
+        }
     }
 
     private func primaryAction() {
@@ -582,32 +593,17 @@ private struct TimerResetView: View {
         V2Format.mmss(duration)
     }
 
-    private var explanation: String {
-        if tc.isOnBreak {
-            return "Zakończy przerwę i ustawi pełny czas pracy."
-        }
-        if tc.timerState == .finished {
-            return "Wróci do pracy z pełnym czasem, bez zaczynania przerwy."
-        }
-        return "Przywróci pełny czas pracy i zatrzyma bieżące odliczanie."
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Reset timera")
                 .font(.system(size: 12, weight: .regular))
                 .foregroundStyle(V2.Palette.secondary)
 
-            Text(explanation)
-                .font(.system(size: 11))
-                .foregroundStyle(V2.Palette.secondary.opacity(0.85))
-                .fixedSize(horizontal: false, vertical: true)
-
             Button {
                 tc.timerReset()
                 dismiss()
             } label: {
-                Text("Ustaw \(durationText)")
+                Text("Reset do \(durationText)")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color(hex: "DCE6F5"))
                     .frame(maxWidth: .infinity)
@@ -616,35 +612,12 @@ private struct TimerResetView: View {
                     .cornerRadius(8)
             }
             .buttonStyle(.plain)
-
-            Button {
-                tc.timerReset()
-                tc.timerStart()
-                dismiss()
-            } label: {
-                Text("Ustaw \(durationText) i startuj")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color(hex: "C2D0E6"))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 36)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(Color(hex: "2A4268"), lineWidth: 1)
-                    )
-            }
-            .buttonStyle(.plain)
         }
         .padding(14)
         .frame(width: 240)
         .background(V2Material(material: .popover))
         .background(V2.Palette.popoverTint)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .onAppear {
-            V2UIState.shared.beginPopover()
-        }
-        .onDisappear {
-            V2UIState.shared.endPopover()
-        }
     }
 }
 
@@ -707,7 +680,8 @@ struct StartTimeEditorView: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 14))
                     .foregroundStyle(V2.Palette.digits)
-                    .padding(.horizontal, 10)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 8)
                     .frame(height: 36)
                     .background(Color.black.opacity(0.25))
                     .overlay(
@@ -715,7 +689,7 @@ struct StartTimeEditorView: View {
                             .strokeBorder(V2.Palette.ringTrack, lineWidth: 1)
                     )
                     .cornerRadius(8)
-                    .frame(width: 96)
+                    .frame(width: 78)
 
                 Button("Ustaw") {
                     if let parts = V2Format.parseHM(text) {
@@ -728,35 +702,34 @@ struct StartTimeEditorView: View {
                 .foregroundStyle(Color(hex: "DCE6F5"))
                 .padding(.horizontal, 12)
                 .frame(height: 36)
+                .frame(minWidth: 60)
                 .background(Color(hex: "24406B"))
                 .cornerRadius(8)
-            }
 
-            Button("Od teraz") {
-                s.startWorkTimeNow()
-                dismiss()
+                Button("Od teraz") {
+                    s.startWorkTimeNow()
+                    dismiss()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color(hex: "C2D0E6"))
+                .padding(.horizontal, 10)
+                .frame(height: 36)
+                .background(Color.white.opacity(0.035))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color(hex: "2A4268"), lineWidth: 1)
+                )
+                .cornerRadius(8)
             }
-            .buttonStyle(.plain)
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(Color(hex: "C2D0E6"))
-            .frame(maxWidth: .infinity)
-            .frame(height: 36)
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color(hex: "2A4268"), lineWidth: 1)
-            )
         }
         .padding(14)
-        .frame(width: 240)
+        .frame(width: 264)
         .background(V2Material(material: .popover))
         .background(V2.Palette.popoverTint)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .onAppear {
             text = s.workStartClockString()
-            V2UIState.shared.beginPopover()
-        }
-        .onDisappear {
-            V2UIState.shared.endPopover()
         }
     }
 }
@@ -890,31 +863,31 @@ struct NebulaOrbView: View {
             ZStack {
                 NebulaBlob(
                     phase: motion.shapePhase * 0.45,
-                    irregularity: 0.10
+                    irregularity: 0.060
                 )
                     .fill(outerHaze)
-                    .frame(width: 80, height: 78)
+                    .frame(width: 82, height: 80)
                     .blur(radius: 7)
                     .scaleEffect(
-                        x: 0.94 + 0.14 * motion.breath + 0.06 * motion.swayX,
-                        y: 0.94 + 0.13 * motion.breath - 0.05 * motion.swayY
+                        x: 0.97 + 0.10 * motion.breath + 0.035 * motion.swayX,
+                        y: 0.97 + 0.10 * motion.breath - 0.035 * motion.swayY
                     )
-                    .rotationEffect(.degrees(3.2 * motion.wobble))
-                    .opacity(0.36 + 0.46 * motion.breath)
+                    .rotationEffect(.degrees(2.4 * motion.wobble))
+                    .opacity(0.34 + 0.42 * motion.breath)
 
                 NebulaBlob(
                     phase: motion.shapePhase * 0.72 + 1.2,
-                    irregularity: 0.085
+                    irregularity: 0.050
                 )
                     .fill(haloMist)
-                    .frame(width: 70, height: 68)
+                    .frame(width: 72, height: 70)
                     .blur(radius: 6)
                     .scaleEffect(
-                        x: 0.95 + 0.11 * motion.breath + 0.04 * motion.swayY,
-                        y: 0.95 + 0.10 * motion.breath - 0.04 * motion.swayX
+                        x: 0.97 + 0.08 * motion.breath + 0.03 * motion.swayY,
+                        y: 0.97 + 0.08 * motion.breath - 0.03 * motion.swayX
                     )
-                    .rotationEffect(.degrees(-2.2 * motion.wobble))
-                    .opacity(0.26 + 0.36 * motion.breath)
+                    .rotationEffect(.degrees(-1.8 * motion.wobble))
+                    .opacity(0.24 + 0.34 * motion.breath)
 
                 Ellipse()
                     .fill(lightWisp)
@@ -931,53 +904,36 @@ struct NebulaOrbView: View {
                     .rotationEffect(.degrees(4.0 * motion.wobble))
                     .opacity(0.14 + 0.18 * motion.breath)
 
-                NebulaBlob(
-                    phase: motion.shapePhase * 0.95 + 0.4,
-                    irregularity: 0.055
-                )
+                Circle()
                     .fill(orbGradient)
-                    .frame(width: 58, height: 55)
-                    .blur(radius: 3.2)
-                    .scaleEffect(
-                        x: 0.97 + 0.09 * motion.breath + 0.045 * motion.swayX,
-                        y: 0.97 + 0.08 * motion.breath - 0.040 * motion.swayY
+                    .frame(width: 58, height: 58)
+                    .blur(radius: 2.8)
+                    .scaleEffect(0.98 + 0.09 * motion.breath)
+                    .offset(
+                        x: 0.8 * motion.swayX,
+                        y: 0.6 * motion.swayY
                     )
-                    .rotationEffect(.degrees(2.4 * motion.wobble))
 
-                NebulaBlob(
-                    phase: -motion.shapePhase * 0.62 + 2.0,
-                    irregularity: 0.12
-                )
+                Circle()
                     .fill(darkCloud)
-                    .frame(width: 46, height: 42)
+                    .frame(width: 44, height: 44)
                     .blur(radius: 9.5)
                     .offset(
-                        x: 3.2 + 2.2 * motion.swayX,
-                        y: 4.2 + 1.8 * motion.swayY
+                        x: 2.6 + 1.6 * motion.swayX,
+                        y: 3.4 + 1.3 * motion.swayY
                     )
-                    .scaleEffect(
-                        x: 1.0 + 0.06 * motion.wobble,
-                        y: 1.0 - 0.04 * motion.wobble
-                    )
-                    .rotationEffect(.degrees(-3.5 * motion.wobble))
-                    .opacity(isStatic ? 0.18 : 0.18 + 0.06 * motion.breath)
+                    .scaleEffect(0.98 + 0.05 * motion.wobble)
+                    .opacity(isStatic ? 0.14 : 0.14 + 0.05 * motion.breath)
 
-                NebulaBlob(
-                    phase: motion.shapePhase * 0.6 + 3.0,
-                    irregularity: 0.10
-                )
+                Circle()
                     .fill(innerGlow)
-                    .frame(width: 38, height: 34)
+                    .frame(width: 38, height: 38)
                     .blur(radius: 6)
-                    .scaleEffect(
-                        x: 0.82 + 0.24 * motion.breath + 0.05 * motion.swayY,
-                        y: 0.82 + 0.22 * motion.breath - 0.05 * motion.swayX
-                    )
+                    .scaleEffect(0.84 + 0.22 * motion.breath)
                     .offset(
-                        x: -1.6 * motion.swayY,
-                        y: -1.6 * motion.swayX
+                        x: -1.2 * motion.swayY,
+                        y: -1.2 * motion.swayX
                     )
-                    .rotationEffect(.degrees(4.5 * motion.wobble))
                     .opacity(0.30 + 0.58 * motion.breath)
 
                 Circle()
