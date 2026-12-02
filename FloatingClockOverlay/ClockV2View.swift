@@ -31,7 +31,7 @@ enum V2 {
         static let ringWidth:      CGFloat = 5
 
         static let barHorizontal = CGSize(width: 336, height: 44)
-        static let barVertical   = CGSize(width: 44, height: 336)
+        static let barVertical   = CGSize(width: 44, height: panelVertical.height)
         static let barGap: CGFloat = 8
 
         static let orb:       CGFloat = 56
@@ -39,8 +39,16 @@ enum V2 {
     }
 
     enum Palette {
-        static let panelTint   = Color(hex: "0A162E").opacity(0.74)
-        static let barTint     = Color(hex: "0A162E").opacity(0.82)
+        static let navy        = Color(hex: "0A162E")
+        static let panelGradient = LinearGradient(
+            colors: [
+                Color(hex: "081A36").opacity(0.66),
+                Color(hex: "030B18").opacity(0.78),
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        static let barTint     = navy.opacity(0.82)
         static let popoverTint = Color(hex: "0C1A34").opacity(0.86)
         static let border      = Color.white.opacity(0.07)
         static let ringTrack   = Color(red: 140/255, green: 165/255, blue: 210/255).opacity(0.16)
@@ -75,6 +83,7 @@ enum V2Action: String {
     case toggleClickThrough
     case settings
     case collapse
+    case expand
     case close
 }
 
@@ -87,6 +96,25 @@ extension Notification.Name {
 final class V2UIState: ObservableObject {
     static let shared = V2UIState()
     @Published var breakHoldProgress: CGFloat = 0
+}
+
+final class V2ClockTicker: ObservableObject {
+    static let shared = V2ClockTicker()
+    @Published private(set) var now = Date()
+
+    private var timer: Timer?
+
+    private init() {
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            self?.now = Date()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    deinit {
+        timer?.invalidate()
+    }
 }
 
 // MARK: - Live background blur
@@ -169,7 +197,7 @@ private final class V2OrbHitView: NSView {
         moved = false
         guard !wasMoved else { return }
         NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
-        ClockSettings.shared.isCollapsed = false
+        V2Action.expand.post()
     }
 }
 
@@ -189,8 +217,8 @@ struct V2PanelView: View {
         let dial = vertical ? V2.Size.dialVertical : V2.Size.dialHorizontal
 
         ZStack {
-            V2Material()
-            V2.Palette.panelTint
+            V2Material(material: .underWindowBackground)
+            V2.Palette.panelGradient
             content(dial: dial, vertical: vertical)
         }
         .clipShape(RoundedRectangle(cornerRadius: V2.Size.cornerRadius, style: .continuous))
@@ -236,7 +264,9 @@ private struct V2ContextMenuContent: View {
         }
         Button("Ustawienia…") { V2Action.settings.post() }
         Divider()
-        Button("Zwiń do kuli") { V2Action.collapse.post() }
+        Button(s.isCollapsed ? "Rozwiń zegar" : "Zwiń do kuli") {
+            (s.isCollapsed ? V2Action.expand : V2Action.collapse).post()
+        }
         Button("Zamknij aplikację") { V2Action.close.post() }
     }
 }
@@ -508,12 +538,13 @@ struct TimerDialView: View {
 struct ClockDialView: View {
     let diameter: CGFloat
     let vertical: Bool
-    @State private var now = Date()
-
-    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    @ObservedObject private var ticker = V2ClockTicker.shared
 
     var body: some View {
+        let now = ticker.now
         let digitSize: CGFloat = vertical ? 23 : 30
+        let parts = V2Format.hm(now).split(separator: ":", omittingEmptySubsequences: false)
+        let colonVisible = Calendar.current.component(.second, from: now) % 2 == 0
         V2Ring(
             diameter: diameter,
             trackColor: V2.Palette.ringTrack,
@@ -522,15 +553,24 @@ struct ClockDialView: View {
             dashed: false,
             holdProgress: 0
         ) {
-            Text(V2Format.hm(now))
-                .font(V2.digits(digitSize))
-                .tracking(V2.tracking(digitSize))
+            HStack(spacing: 0) {
+                Text(parts.first.map(String.init) ?? "--")
+                    .font(V2.digits(digitSize))
+                    .tracking(V2.tracking(digitSize))
+                Text(":")
+                    .font(V2.digits(digitSize))
+                    .tracking(V2.tracking(digitSize))
+                    .opacity(colonVisible ? 1 : 0.22)
+                    .animation(.easeInOut(duration: 0.55), value: colonVisible)
+                Text(parts.dropFirst().first.map(String.init) ?? "--")
+                    .font(V2.digits(digitSize))
+                    .tracking(V2.tracking(digitSize))
+            }
                 .foregroundStyle(V2.Palette.digits)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 4)
         }
-        .onReceive(timer) { now = $0 }
     }
 }
 
@@ -609,19 +649,51 @@ struct NebulaOrbView: View {
     @ObservedObject private var s = ClockSettings.shared
     @State private var phase = false
 
-    private var palette: (Color, Color, Color, Color) {
+    private struct OrbPalette {
+        let core: Color
+        let mid: Color
+        let base: Color
+        let rim: Color
+    }
+
+    private var palette: OrbPalette {
         switch tc.timerState {
         case .running:
-            return (rgb(215,232,255), rgb(150,190,245), rgb(100,150,225), rgb(190,175,255))
+            return OrbPalette(
+                core: rgb(92, 140, 205),
+                mid: rgb(35, 70, 120),
+                base: V2.Palette.navy,
+                rim: rgb(125, 165, 220)
+            )
         case .finished:
-            return (rgb(235,175,185), rgb(165,42,60), rgb(110,22,38), rgb(190,80,72))
+            return OrbPalette(
+                core: rgb(180, 70, 88),
+                mid: rgb(85, 20, 32),
+                base: rgb(18, 6, 12),
+                rim: rgb(215, 110, 125)
+            )
         case .breakRunning, .breakPaused:
             if s.breakColorIsGreen {
-                return (rgb(185,230,205), rgb(45,145,92), rgb(20,90,52), rgb(110,180,140))
+                return OrbPalette(
+                    core: rgb(80, 165, 120),
+                    mid: rgb(24, 75, 48),
+                    base: rgb(5, 18, 11),
+                    rim: rgb(110, 200, 155)
+                )
             }
-            return (rgb(240,220,165), rgb(185,140,35), rgb(120,88,15), rgb(210,170,90))
+            return OrbPalette(
+                core: rgb(185, 145, 55),
+                mid: rgb(80, 58, 16),
+                base: rgb(20, 14, 4),
+                rim: rgb(215, 180, 90)
+            )
         case .idle, .paused:
-            return (rgb(228,208,232), rgb(168,126,174), rgb(118,82,128), rgb(190,160,200))
+            return OrbPalette(
+                core: rgb(65, 93, 135),
+                mid: rgb(20, 36, 62),
+                base: V2.Palette.navy,
+                rim: rgb(95, 125, 170)
+            )
         }
     }
 
@@ -635,14 +707,20 @@ struct NebulaOrbView: View {
 
     var body: some View {
         ZStack {
+            Circle()
+                .fill(palette.rim.opacity(0.18))
+                .frame(width: 76, height: 76)
+                .blur(radius: 10)
+                .opacity(isStatic ? 0.55 : (phase ? 0.9 : 0.6))
+
             if isStatic {
                 Circle()
                     .fill(
                         RadialGradient(
                             stops: [
-                                .init(color: V2.Palette.lilac.opacity(0.0), location: 0.50),
-                                .init(color: V2.Palette.lilac.opacity(0.5), location: 0.60),
-                                .init(color: V2.Palette.lilac.opacity(0.0), location: 0.72),
+                                .init(color: palette.rim.opacity(0.0), location: 0.50),
+                                .init(color: palette.rim.opacity(0.34), location: 0.60),
+                                .init(color: palette.rim.opacity(0.0), location: 0.72),
                             ],
                             center: .center,
                             startRadius: 0,
@@ -655,17 +733,32 @@ struct NebulaOrbView: View {
             }
 
             Circle()
+                .fill(
+                    RadialGradient(
+                        stops: [
+                            .init(color: palette.base.opacity(0.84), location: 0.0),
+                            .init(color: palette.base.opacity(0.90), location: 0.62),
+                            .init(color: palette.base.opacity(0.0), location: 0.86),
+                        ],
+                        center: .center,
+                        startRadius: 0,
+                        endRadius: 34
+                    )
+                )
+                .frame(width: 68, height: 68)
+
+            Circle()
                 .fill(mainGradient)
                 .frame(width: 68, height: 68)
                 .scaleEffect(isStatic ? 1.0 : (phase ? 1.10 : 0.86))
-                .opacity(isStatic ? 1.0 : (phase ? 1.0 : 0.5))
+                .opacity(isStatic ? 1.0 : (phase ? 1.0 : 0.78))
 
             Circle()
                 .fill(
                     RadialGradient(
                         stops: [
-                            .init(color: palette.3.opacity(0.35), location: 0.0),
-                            .init(color: palette.3.opacity(0.0), location: 0.70),
+                            .init(color: palette.rim.opacity(0.32), location: 0.0),
+                            .init(color: palette.rim.opacity(0.0), location: 0.70),
                         ],
                         center: .center,
                         startRadius: 0,
@@ -689,12 +782,12 @@ struct NebulaOrbView: View {
     private var mainGradient: RadialGradient {
         RadialGradient(
             stops: [
-                .init(color: palette.0.opacity(0.95), location: 0.0),
-                .init(color: palette.1.opacity(0.55), location: 0.24),
-                .init(color: palette.2.opacity(0.18), location: 0.52),
-                .init(color: palette.2.opacity(0.0),  location: 0.70),
+                .init(color: palette.core.opacity(0.58), location: 0.0),
+                .init(color: palette.mid.opacity(0.78), location: 0.34),
+                .init(color: palette.base.opacity(0.92), location: 0.68),
+                .init(color: palette.base.opacity(0.0),  location: 0.84),
             ],
-            center: .center,
+            center: UnitPoint(x: 0.42, y: 0.38),
             startRadius: 0,
             endRadius: 34
         )
@@ -730,9 +823,13 @@ struct V2ControlBarView: View {
             }
         }
         .padding(4)
+        .frame(
+            width: vertical ? V2.Size.barVertical.width : nil,
+            height: vertical ? V2.Size.barVertical.height : nil
+        )
         .background(
             ZStack {
-                V2Material()
+                V2Material(material: .hudWindow)
                 V2.Palette.barTint
             }
             .clipShape(Capsule())
@@ -750,28 +847,29 @@ struct V2ControlBarView: View {
         barButton("cursorarrow.rays", "Przenikanie · ⌥⌘P") { .toggleClickThrough }
         barButton("slider.horizontal.3", "Ustawienia") { .settings }
         separator
-        barButton("minus", "Zwiń") { .collapse }
+        barButton("circle.dashed", "Zwiń do kuli") { .collapse }
         barButton("xmark", "Zamknij") { .close }
     }
 
     private var separator: some View {
         Group {
             if vertical {
-                Rectangle().fill(V2.Palette.ringTrack).frame(width: 20, height: 1).padding(.vertical, 6)
+                Rectangle().fill(V2.Palette.ringTrack).frame(width: 20, height: 1).padding(.vertical, 3)
             } else {
-                Rectangle().fill(V2.Palette.ringTrack).frame(width: 1, height: 20).padding(.horizontal, 6)
+                Rectangle().fill(V2.Palette.ringTrack).frame(width: 1, height: 20).padding(.horizontal, 5)
             }
         }
     }
 
     private func barButton(_ symbol: String, _ help: String, action: @escaping () -> V2Action) -> some View {
-        V2BarButton(symbol: symbol, help: help, action: action)
+        V2BarButton(symbol: symbol, help: help, compact: vertical, action: action)
     }
 }
 
 private struct V2BarButton: View {
     let symbol: String
     let help: String
+    let compact: Bool
     let action: () -> V2Action
     @State private var hovering = false
 
@@ -780,9 +878,9 @@ private struct V2BarButton: View {
             action().post()
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: 18, weight: .regular))
+                .font(.system(size: compact ? 17 : 18, weight: .regular))
                 .foregroundStyle(V2.Palette.icon)
-                .frame(width: 36, height: 36)
+                .frame(width: compact ? 32 : 36, height: compact ? 32 : 36)
                 .background(
                     Circle().fill(
                         Color.white.opacity(hovering ? 0.08 : 0.001)

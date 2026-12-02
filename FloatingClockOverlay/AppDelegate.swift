@@ -226,8 +226,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func collapseToOrb() {
         let s = ClockSettings.shared
-        s.isCollapsed.toggle()
-        if !s.isCollapsed { s.isVisible = true }
+        if s.isCollapsed {
+            if !s.isVisible { s.isVisible = true }
+            V2Action.expand.post()
+        } else {
+            V2Action.collapse.post()
+        }
     }
 
     @objc private func toggleVerticalLayout() {

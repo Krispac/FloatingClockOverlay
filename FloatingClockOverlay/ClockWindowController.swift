@@ -34,6 +34,8 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
     private var pendingSavedScreenRestore = false
     private var positionRestoreTimer: Timer?
     private var previousTimerState: TimerRunState = .idle
+    private var expandedCenter: CGPoint?
+    private var collapsedCenter: CGPoint?
 
     private let restoresSavedPosition: Bool
     private var barLayoutIsVertical: Bool?
@@ -194,10 +196,25 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
         case .settings:
             NotificationCenter.default.post(name: .openSettings, object: nil)
         case .collapse:
-            s.isCollapsed = true
+            collapseToOrb()
+        case .expand:
+            expandFromOrb()
         case .close:
             NotificationCenter.default.post(name: .quitApp, object: nil)
         }
+    }
+
+    private func collapseToOrb() {
+        guard let window, !s.isCollapsed else { return }
+        expandedCenter = CGPoint(x: window.frame.midX, y: window.frame.midY)
+        collapsedCenter = nil
+        s.isCollapsed = true
+    }
+
+    private func expandFromOrb() {
+        guard let window, s.isCollapsed else { return }
+        collapsedCenter = CGPoint(x: window.frame.midX, y: window.frame.midY)
+        s.isCollapsed = false
     }
 
     @objc private func bringToFront() {
@@ -241,7 +258,10 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
         guard let window else { return }
         hideBar()
         let current = CGPoint(x: window.frame.midX, y: window.frame.midY)
-        resize(around: current)
+        let center = collapsed ? (expandedCenter ?? current) : (collapsedCenter ?? current)
+        resize(around: center)
+        expandedCenter = nil
+        collapsedCenter = nil
         applyAppearance()
     }
 
@@ -252,7 +272,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
         let interactionRequired = tc.timerState == .finished || tc.isOnBreak
         let passThrough = s.isClickThrough && !interactionRequired && !s.isCollapsed
         window.ignoresMouseEvents = passThrough
-        window.alphaValue = (s.isClickThrough && !interactionRequired) ? 0.6 : 1.0
+        window.alphaValue = (s.isClickThrough && !interactionRequired) ? 0.85 : 1.0
         if passThrough { hideBar() }
     }
 
@@ -381,7 +401,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
         previousTimerState = state
         guard s.isCollapsed, state != previous else { return }
         if state == .finished || state == .breakRunning {
-            s.isCollapsed = false
+            expandFromOrb()
         }
     }
 

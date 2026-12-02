@@ -23,7 +23,8 @@ upstream licence and adds the personal v2 interface and work/break model.
   after leaving, and is placed on the screen edge farther from the clock.
 - Right-clicking the clock opens the same actions as a native context menu.
 - A collapsed clock becomes a softly breathing nebula orb. Click the orb to
-  expand; drag it to move it without expanding.
+  expand; drag it to move it without expanding. Expanding keeps the orb’s
+  centre, so repeated collapse/expand does not make the panel drift.
 - The clock remembers its display and position across relaunch and sleep/wake.
 - Click-through is off by default in v2 and toggled globally with **⌥⌘P**.
   While click-through is on, the expanded clock is dimmed and ignores clicks;
@@ -42,7 +43,7 @@ The bar contains, from left / top:
 | arrow to line | Snap to the top-centre (horizontal) or right-centre (vertical) |
 | cursor with rays | Toggle click-through (⌥⌘P) |
 | sliders | Open Settings |
-| minus | Collapse to the nebula orb |
+| dashed circle | Collapse to the nebula orb (click the orb to expand) |
 | xmark | Quit the app |
 
 ## Settings
