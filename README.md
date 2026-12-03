@@ -37,7 +37,9 @@ upstream licence and adds the personal v2 interface and work/break model.
 - A collapsed clock becomes a softly asymmetric nebula orb with a stable,
   gently morphing outline and slowly flowing light. Click the orb to expand;
   drag it to move it without expanding. Expanding keeps the orb’s centre, so
-  repeated collapse/expand does not make the panel drift.
+  repeated collapse/expand does not make the panel drift. The orb is vivid
+  blue while the timer runs and neutral gray while the timer is idle, so the
+  colour itself says whether work is counting.
 - The small dial labels and base rings adapt to light and dark appearances, so
   they stay readable on both silver and dark backgrounds.
 - The clock remembers its display and position across relaunch and sleep/wake.

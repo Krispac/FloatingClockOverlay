@@ -875,7 +875,16 @@ struct NebulaOrbView: View {
                 dark: rgb(65, 44, 7),
                 halo: rgb(255, 226, 125)
             )
-        case .idle, .paused:
+        case .idle:
+            // True neutral gray: at a glance the orb says "not started".
+            return OrbPalette(
+                core: rgb(226, 226, 226),
+                mid: rgb(168, 168, 168),
+                edge: rgb(118, 118, 118),
+                dark: rgb(76, 76, 76),
+                halo: rgb(196, 196, 196)
+            )
+        case .paused:
             return OrbPalette(
                 core: rgb(160, 199, 236),
                 mid: rgb(63, 104, 160),
