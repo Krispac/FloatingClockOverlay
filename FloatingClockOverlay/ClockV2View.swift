@@ -637,7 +637,7 @@ private struct TimerResetView: View {
             .buttonStyle(.plain)
 
             Button {
-                tc.finishBreak()
+                tc.breakStartNow()
                 dismiss()
             } label: {
                 Text("Reset przerwy")
@@ -649,12 +649,6 @@ private struct TimerResetView: View {
                     .cornerRadius(8)
             }
             .buttonStyle(.plain)
-
-            if !tc.isOnBreak {
-                Text("Reset przerwy działa w trakcie przerwy.")
-                    .font(.system(size: 11, weight: .regular))
-                    .foregroundStyle(V2.Palette.secondary)
-            }
         }
         .padding(14)
         .frame(width: 250)

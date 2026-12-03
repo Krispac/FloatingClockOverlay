@@ -24,9 +24,9 @@ upstream licence and adds the personal v2 interface and work/break model.
   the overdue gong still fires when that window ends.
 - Double-click the timer dial to open its reset panel. **Reset pracy** restores
   the configured work interval from Settings without starting it. **Reset
-  przerwy** (green, same green as the break ring) ends the current break and
-  returns to the work timer; outside a break it is a no-op with a short hint.
-  Start the timer manually when ready.
+  przerwy** (green, same green as the break ring) switches the clock into break
+  mode and starts a fresh break right away, from work or from an ongoing break.
+  Start the work timer manually when ready.
 - A long press on the break dial for one second ends the break early.
 - Clock dial: current `HH:mm`.
 - A separate control bar appears after ~0.4 s of hover, disappears ~0.8 s

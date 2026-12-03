@@ -234,6 +234,27 @@ final class TimeController: ObservableObject {
         timerState   = .breakRunning
     }
 
+    /// Manual mode switch: enter a fresh break now, from work or from a break.
+    /// The work counter pauses for the break, the same way `breakStart()` does.
+    func breakStartNow() {
+        let duration = breakDuration
+        guard duration > 0 else {
+            timerReset()
+            return
+        }
+        GentleGong.shared.stop()
+        overdueGongPlayed    = false
+        timerEndDate         = nil
+        timerFinishedAt      = nil
+        timerOvertime        = 0
+        timerPausedRemaining = 0
+        breakPausedRemaining = duration
+        timerRemaining       = duration
+        breakEndDate         = Date().addingTimeInterval(duration)
+        timerState           = .breakRunning
+        ClockSettings.shared.beginWorkPause()
+    }
+
     func finishBreak() {
         breakEndDate         = nil
         breakPausedRemaining = 0
