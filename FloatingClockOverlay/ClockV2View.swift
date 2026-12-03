@@ -53,6 +53,14 @@ enum V2 {
         static let popoverTint = Color(hex: "0C1A34").opacity(0.86)
         static let border      = Color.white.opacity(0.07)
         static let ringTrack   = Color(red: 140/255, green: 165/255, blue: 210/255).opacity(0.16)
+        static let dialLabel   = adaptive(
+            light: NSColor(srgbRed: 0.18, green: 0.23, blue: 0.30, alpha: 1),
+            dark:  NSColor(srgbRed: 0.66, green: 0.75, blue: 0.86, alpha: 1)
+        )
+        static let dialTrack   = adaptive(
+            light: NSColor(srgbRed: 0.29, green: 0.35, blue: 0.43, alpha: 0.55),
+            dark:  NSColor(srgbRed: 0.55, green: 0.65, blue: 0.80, alpha: 0.22)
+        )
         static let progress    = Color(hex: "2A486E")
         static let alert       = Color(hex: "8E2A3B")
         static let breakGreen  = Color(hex: "22774A")
@@ -67,6 +75,12 @@ enum V2 {
         static let lilac       = Color(hex: "C9A8D2")
         static let alertFill   = Color(red: 100/255, green: 20/255, blue: 35/255).opacity(0.26)
         static let alertTrack  = Color(red: 160/255, green: 50/255, blue: 70/255).opacity(0.20)
+
+        private static func adaptive(light: NSColor, dark: NSColor) -> Color {
+            Color(nsColor: NSColor(name: nil) { appearance in
+                appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            })
+        }
     }
 
     static func digits(_ size: CGFloat) -> Font {
@@ -384,7 +398,7 @@ struct WorkDialView: View {
 
         V2Ring(
             diameter: diameter,
-            trackColor: V2.Palette.ringTrack,
+            trackColor: V2.Palette.dialTrack,
             progress: progress,
             progressColor: V2.Palette.progress,
             dashed: false,
@@ -398,7 +412,7 @@ struct WorkDialView: View {
                         .foregroundStyle(V2.Palette.digits)
                     Text("h")
                         .font(.system(size: labelSize, weight: .regular))
-                        .foregroundStyle(V2.Palette.secondary)
+                        .foregroundStyle(V2.Palette.dialLabel)
                         .padding(.top, vertical ? 1 : 2)
                 }
                 .lineLimit(1)
@@ -407,14 +421,14 @@ struct WorkDialView: View {
                 if paused {
                     Text("pauza")
                         .font(.system(size: labelSize, weight: .regular))
-                        .foregroundStyle(V2.Palette.secondary)
+                        .foregroundStyle(V2.Palette.dialLabel)
                 } else {
                     Button {
                         showStartEditor = true
                     } label: {
                         Text(s.workStartClockString())
                             .font(.system(size: labelSize, weight: .regular))
-                            .foregroundStyle(V2.Palette.secondary)
+                            .foregroundStyle(V2.Palette.dialLabel)
                             .padding(.horizontal, 4)
                             .padding(.vertical, 1)
                     }
@@ -494,7 +508,7 @@ struct TimerDialView: View {
             return s.breakColorIsGreen ? V2.Palette.breakText : V2.Palette.yellowText
         }
         if isReady { return V2.Palette.lilac }
-        return V2.Palette.secondary
+        return V2.Palette.dialLabel
     }
 
     /// A 2.4 s sine wave gives the same gentle 1 → 0.6 → 1 pulse as the
@@ -521,7 +535,7 @@ struct TimerDialView: View {
 
         V2Ring(
             diameter: diameter,
-            trackColor: isAlert ? V2.Palette.alertTrack : V2.Palette.ringTrack,
+            trackColor: isAlert ? V2.Palette.alertTrack : V2.Palette.dialTrack,
             progress: progress,
             progressColor: ringColor,
             dashed: isReady,
@@ -639,7 +653,7 @@ struct ClockDialView: View {
         let colonVisible = Calendar.current.component(.second, from: now) % 2 == 0
         V2Ring(
             diameter: diameter,
-            trackColor: V2.Palette.ringTrack,
+            trackColor: V2.Palette.dialTrack,
             progress: nil,
             progressColor: .clear,
             dashed: false,
@@ -745,7 +759,7 @@ private struct NebulaBlob: Shape {
     var phaseB: Double
     var phaseC: Double
     var irregularity: Double
-    var lobes: Int = 48
+    var lobes: Int = 64
 
     func path(in rect: CGRect) -> Path {
         let count = max(24, lobes)
@@ -757,9 +771,8 @@ private struct NebulaBlob: Shape {
         for index in 0..<count {
             let angle = Double(index) / Double(count) * 2 * Double.pi
             let shape = sin(2 * angle + phaseA) * 0.46
-                + sin(3 * angle - phaseB + 0.8) * 0.29
-                + cos(5 * angle + phaseC) * 0.17
-                + sin(7 * angle - phaseA * 0.65 + 1.7) * 0.08
+                + sin(3 * angle - phaseB + 0.8) * 0.34
+                + cos(4 * angle + phaseC) * 0.20
             let radius = base * (1 + CGFloat(irregularity) * CGFloat(shape))
             points.append(
                 CGPoint(
@@ -807,8 +820,7 @@ struct NebulaOrbView: View {
 
     private struct OrbMotion {
         let breath: Double
-        let swayX: Double
-        let swayY: Double
+        let flow: Double
         let wobble: Double
         let shapeA: Double
         let shapeB: Double
@@ -866,7 +878,7 @@ struct NebulaOrbView: View {
     }
 
     private var period: Double {
-        timerState == .finished ? 2.6 : 5.2
+        timerState == .finished ? 3.6 : 6.8
     }
 
     private var animationPaused: Bool {
@@ -874,103 +886,97 @@ struct NebulaOrbView: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 15.0, paused: animationPaused)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: animationPaused)) { timeline in
             let motion = motion(at: timeline.date)
             ZStack {
                 NebulaBlob(
                     phaseA: motion.shapeA,
                     phaseB: motion.shapeB,
                     phaseC: motion.shapeC,
-                    irregularity: 0.110
+                    irregularity: 0.220
                 )
                     .fill(outerHaze)
-                    .frame(width: 82, height: 82)
-                    .blur(radius: 6.0)
-                    .scaleEffect(
-                        x: 0.98 + 0.055 * motion.breath + 0.015 * motion.swayX,
-                        y: 0.98 + 0.055 * motion.breath - 0.015 * motion.swayY
-                    )
-                    .rotationEffect(.degrees(2.4 * motion.wobble))
-                    .opacity(0.30 + 0.40 * motion.breath)
+                    .frame(width: 80, height: 80)
+                    .blur(radius: 3.2)
+                    .scaleEffect(0.99 + 0.040 * motion.breath)
+                    .rotationEffect(.degrees(1.6 * motion.flow))
+                    .opacity(0.34 + 0.40 * motion.breath)
 
                 NebulaBlob(
                     phaseA: motion.shapeB + 0.7,
                     phaseB: motion.shapeC - 0.4,
                     phaseC: motion.shapeA + 1.8,
-                    irregularity: 0.095
+                    irregularity: 0.170
                 )
                     .fill(haloMist)
                     .frame(width: 72, height: 72)
-                    .blur(radius: 5.0)
-                    .scaleEffect(
-                        x: 0.98 + 0.045 * motion.breath + 0.015 * motion.swayY,
-                        y: 0.98 + 0.045 * motion.breath - 0.015 * motion.swayX
-                    )
-                    .rotationEffect(.degrees(-1.8 * motion.wobble))
-                    .opacity(0.22 + 0.32 * motion.breath)
+                    .blur(radius: 2.6)
+                    .scaleEffect(0.99 + 0.035 * motion.breath)
+                    .rotationEffect(.degrees(-1.2 * motion.flow))
+                    .opacity(0.24 + 0.30 * motion.breath)
 
                 Ellipse()
                     .fill(lightWisp)
                     .frame(width: 46, height: 38)
                     .blur(radius: 10)
                     .offset(
-                        x: 3.4 * motion.swayX + 1.0 * motion.wobble,
-                        y: -2.8 * motion.swayY - 0.8 * motion.wobble
+                        x: 2.2 * motion.flow,
+                        y: -1.4 * motion.flow
                     )
                     .scaleEffect(
-                        x: 0.94 + 0.12 * motion.wobble,
-                        y: 0.93 + 0.10 * motion.breath
+                        x: 0.97 + 0.05 * motion.breath,
+                        y: 0.97 + 0.04 * motion.breath
                     )
-                    .rotationEffect(.degrees(4.0 * motion.wobble))
-                    .opacity(0.12 + 0.16 * motion.breath)
+                    .rotationEffect(.degrees(2.2 * motion.flow))
+                    .opacity(0.12 + 0.14 * motion.breath)
 
                 NebulaBlob(
                     phaseA: motion.shapeA + 2.1,
                     phaseB: motion.shapeB * 0.9 + 1.3,
                     phaseC: motion.shapeC * 0.8 - 0.8,
-                    irregularity: 0.120
+                    irregularity: 0.140
                 )
                     .fill(orbGradient)
                     .frame(width: 58, height: 58)
-                    .blur(radius: 1.8)
-                    .scaleEffect(0.98 + 0.07 * motion.breath)
+                    .blur(radius: 0.9)
+                    .scaleEffect(0.985 + 0.035 * motion.breath)
                     .offset(
-                        x: 0.6 * motion.swayX,
-                        y: 0.5 * motion.swayY
+                        x: 1.0 * motion.flow,
+                        y: 0.8 * motion.wobble
                     )
-                    .rotationEffect(.degrees(0.8 * motion.wobble))
 
                 Circle()
                     .fill(darkCloud)
                     .frame(width: 44, height: 44)
                     .blur(radius: 9.5)
                     .offset(
-                        x: 1.2 + 1.0 * motion.swayX,
-                        y: 1.8 + 0.9 * motion.swayY
+                        x: 1.2 + 0.6 * motion.flow,
+                        y: 1.8 + 0.5 * motion.wobble
                     )
-                    .scaleEffect(0.98 + 0.05 * motion.wobble)
+                    .scaleEffect(0.99 + 0.02 * motion.wobble)
                     .opacity(isStatic ? 0.14 : 0.14 + 0.05 * motion.breath)
 
                 Circle()
                     .fill(innerGlow)
                     .frame(width: 38, height: 38)
                     .blur(radius: 6)
-                    .scaleEffect(0.84 + 0.20 * motion.breath)
+                    .scaleEffect(0.82 + 0.22 * motion.breath)
                     .offset(
-                        x: -0.8 * motion.swayY,
-                        y: -0.8 * motion.swayX
+                        x: 0.9 * motion.flow,
+                        y: 0.7 * motion.wobble
                     )
-                    .opacity(0.30 + 0.50 * motion.breath)
+                    .opacity(0.28 + 0.55 * motion.breath)
 
                 Circle()
                     .fill(softHighlight)
                     .frame(width: 22, height: 22)
                     .blur(radius: 6)
                     .offset(
-                        x: -4.8 + 1.2 * motion.swayX,
-                        y: -6.4 + 1.2 * motion.swayY
+                        x: -4.2 + 1.0 * motion.flow,
+                        y: -5.8 + 1.0 * motion.wobble
                     )
-                    .opacity(0.14 + 0.22 * motion.breath)
+                    .scaleEffect(0.96 + 0.08 * motion.breath)
+                    .opacity(0.14 + 0.26 * motion.breath)
             }
         }
         .frame(width: V2.Size.orbWindow, height: V2.Size.orbWindow)
@@ -981,8 +987,7 @@ struct NebulaOrbView: View {
         guard !isStatic else {
             return OrbMotion(
                 breath: 0.34,
-                swayX: 0.12,
-                swayY: -0.08,
+                flow: 0.16,
                 wobble: 0.10,
                 shapeA: 0.8,
                 shapeB: 2.0,
@@ -991,14 +996,13 @@ struct NebulaOrbView: View {
         }
         let time = date.timeIntervalSinceReferenceDate
         let breath = 0.5 - 0.5 * cos(2 * Double.pi * time / period)
-        let shapeA = 2 * Double.pi * time / 11.3 + 0.8
-        let shapeB = 2 * Double.pi * time / 17.7 - 0.4
-        let shapeC = 2 * Double.pi * time / 23.9 + 1.6
+        let shapeA = 2 * Double.pi * time / 23.0 + 0.8
+        let shapeB = 2 * Double.pi * time / 31.0 - 0.4
+        let shapeC = 2 * Double.pi * time / 41.0 + 1.6
         return OrbMotion(
             breath: breath,
-            swayX: sin(2 * Double.pi * time / 8.1),
-            swayY: cos(2 * Double.pi * time / 10.7),
-            wobble: sin(2 * Double.pi * time / 6.4),
+            flow: sin(2 * Double.pi * time / 26.0),
+            wobble: sin(2 * Double.pi * time / 18.5),
             shapeA: shapeA,
             shapeB: shapeB,
             shapeC: shapeC
