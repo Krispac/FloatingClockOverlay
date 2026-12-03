@@ -900,7 +900,7 @@ struct NebulaOrbView: View {
     }
 
     private var period: Double {
-        timerState == .finished ? 3.6 : 6.8
+        timerState == .finished ? 3.6 : 5.8
     }
 
     private var animationPaused: Bool {
@@ -920,9 +920,9 @@ struct NebulaOrbView: View {
                     .fill(outerHaze)
                     .frame(width: 80, height: 80)
                     .blur(radius: 6.5)
-                    .scaleEffect(0.985 + 0.035 * motion.breath)
+                    .scaleEffect(0.97 + 0.065 * motion.breath)
                     .rotationEffect(.degrees(1.6 * motion.flow))
-                    .opacity(0.34 + 0.40 * motion.breath)
+                    .opacity(0.30 + 0.52 * motion.breath)
 
                 NebulaBlob(
                     phaseA: motion.shapeB + 0.7,
@@ -933,9 +933,9 @@ struct NebulaOrbView: View {
                     .fill(haloMist)
                     .frame(width: 72, height: 72)
                     .blur(radius: 5.5)
-                    .scaleEffect(0.99 + 0.035 * motion.breath)
+                    .scaleEffect(0.97 + 0.065 * motion.breath)
                     .rotationEffect(.degrees(-1.2 * motion.flow))
-                    .opacity(0.24 + 0.30 * motion.breath)
+                    .opacity(0.20 + 0.42 * motion.breath)
 
                 Ellipse()
                     .fill(lightWisp)
@@ -946,11 +946,11 @@ struct NebulaOrbView: View {
                         y: -1.4 * motion.flow
                     )
                     .scaleEffect(
-                        x: 0.97 + 0.05 * motion.breath,
-                        y: 0.97 + 0.04 * motion.breath
+                        x: 0.94 + 0.10 * motion.breath,
+                        y: 0.94 + 0.09 * motion.breath
                     )
                     .rotationEffect(.degrees(2.2 * motion.flow))
-                    .opacity(0.12 + 0.14 * motion.breath)
+                    .opacity(0.10 + 0.24 * motion.breath)
 
                 NebulaBlob(
                     phaseA: motion.shapeA + 2.1,
@@ -961,7 +961,7 @@ struct NebulaOrbView: View {
                     .fill(orbGradient)
                     .frame(width: 58, height: 58)
                     .blur(radius: 2.2)
-                    .scaleEffect(0.99 + 0.030 * motion.breath)
+                    .scaleEffect(0.972 + 0.058 * motion.breath)
                     .offset(
                         x: 0.35 * motion.flow,
                         y: 0.25 * motion.wobble
@@ -976,18 +976,18 @@ struct NebulaOrbView: View {
                         y: 1.8 + 0.5 * motion.wobble
                     )
                     .scaleEffect(0.99 + 0.02 * motion.wobble)
-                    .opacity(isStatic ? 0.14 : 0.14 + 0.05 * motion.breath)
+                    .opacity(isStatic ? 0.14 : 0.12 + 0.09 * motion.breath)
 
                 Circle()
                     .fill(innerGlow)
                     .frame(width: 38, height: 38)
                     .blur(radius: 6)
-                    .scaleEffect(0.82 + 0.22 * motion.breath)
+                    .scaleEffect(0.74 + 0.34 * motion.breath)
                     .offset(
                         x: 0.9 * motion.flow,
                         y: 0.7 * motion.wobble
                     )
-                    .opacity(0.28 + 0.55 * motion.breath)
+                    .opacity(0.24 + 0.62 * motion.breath)
 
                 Circle()
                     .fill(softHighlight)
@@ -997,8 +997,8 @@ struct NebulaOrbView: View {
                         x: -4.2 + 1.0 * motion.flow,
                         y: -5.8 + 1.0 * motion.wobble
                     )
-                    .scaleEffect(0.96 + 0.08 * motion.breath)
-                    .opacity(0.14 + 0.26 * motion.breath)
+                    .scaleEffect(0.93 + 0.13 * motion.breath)
+                    .opacity(0.10 + 0.34 * motion.breath)
             }
         }
         .frame(width: V2.Size.orbWindow, height: V2.Size.orbWindow)
