@@ -920,7 +920,7 @@ struct NebulaOrbView: View {
                     .fill(outerHaze)
                     .frame(width: 80, height: 80)
                     .blur(radius: 6.5)
-                    .scaleEffect(0.97 + 0.065 * motion.breath)
+                    .scaleEffect(0.935 + 0.13 * motion.breath)
                     .rotationEffect(.degrees(1.6 * motion.flow))
                     .opacity(0.30 + 0.52 * motion.breath)
 
@@ -933,7 +933,7 @@ struct NebulaOrbView: View {
                     .fill(haloMist)
                     .frame(width: 72, height: 72)
                     .blur(radius: 5.5)
-                    .scaleEffect(0.97 + 0.065 * motion.breath)
+                    .scaleEffect(0.935 + 0.13 * motion.breath)
                     .rotationEffect(.degrees(-1.2 * motion.flow))
                     .opacity(0.20 + 0.42 * motion.breath)
 
@@ -946,8 +946,8 @@ struct NebulaOrbView: View {
                         y: -1.4 * motion.flow
                     )
                     .scaleEffect(
-                        x: 0.94 + 0.10 * motion.breath,
-                        y: 0.94 + 0.09 * motion.breath
+                        x: 0.88 + 0.20 * motion.breath,
+                        y: 0.88 + 0.18 * motion.breath
                     )
                     .rotationEffect(.degrees(2.2 * motion.flow))
                     .opacity(0.10 + 0.24 * motion.breath)
@@ -961,7 +961,7 @@ struct NebulaOrbView: View {
                     .fill(orbGradient)
                     .frame(width: 58, height: 58)
                     .blur(radius: 2.2)
-                    .scaleEffect(0.972 + 0.058 * motion.breath)
+                    .scaleEffect(0.935 + 0.13 * motion.breath)
                     .offset(
                         x: 0.35 * motion.flow,
                         y: 0.25 * motion.wobble
