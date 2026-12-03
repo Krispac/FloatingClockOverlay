@@ -30,9 +30,10 @@ upstream licence and adds the personal v2 interface and work/break model.
 - The hover bar stays hidden while the work-start or timer-reset popover is
   open, so it cannot cover an edit.
 - Right-clicking the clock opens the same actions as a native context menu.
-- A collapsed clock becomes a softly breathing nebula orb. Click the orb to
-  expand; drag it to move it without expanding. Expanding keeps the orb’s
-  centre, so repeated collapse/expand does not make the panel drift.
+- A collapsed clock becomes a softly breathing organic nebula orb whose glow
+  stays inside the window at full breath. Click the orb to expand; drag it to
+  move it without expanding. Expanding keeps the orb’s centre, so repeated
+  collapse/expand does not make the panel drift.
 - The clock remembers its display and position across relaunch and sleep/wake.
 - Click-through is off by default in v2 and toggled globally with **⌥⌘P**.
   While click-through is on, the expanded clock is dimmed and ignores clicks;

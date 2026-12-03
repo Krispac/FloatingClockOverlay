@@ -35,7 +35,8 @@ enum V2 {
         static let barGap: CGFloat = 8
 
         static let orb:       CGFloat = 56
-        static let orbWindow: CGFloat = 84
+        static let orbWindow: CGFloat = 104
+        static let orbHitArea: CGFloat = 76
     }
 
     enum Palette {
@@ -156,7 +157,10 @@ struct ClockV2RootView: View {
         Group {
             if s.isCollapsed {
                 NebulaOrbView()
-                    .overlay(V2OrbInteractionLayer())
+                    .overlay(
+                        V2OrbInteractionLayer()
+                            .frame(width: V2.Size.orbHitArea, height: V2.Size.orbHitArea)
+                    )
                     .contextMenu { V2ContextMenuContent() }
             } else {
                 V2PanelView()
@@ -737,27 +741,25 @@ struct StartTimeEditorView: View {
 // MARK: - Nebula orb
 
 private struct NebulaBlob: Shape {
-    var phase: Double
+    var phaseA: Double
+    var phaseB: Double
+    var phaseC: Double
     var irregularity: Double
-    var lobes: Int = 14
-
-    var animatableData: Double {
-        get { phase }
-        set { phase = newValue }
-    }
+    var lobes: Int = 48
 
     func path(in rect: CGRect) -> Path {
-        let count = max(8, lobes)
+        let count = max(24, lobes)
         let center = CGPoint(x: rect.midX, y: rect.midY)
-        let base = min(rect.width, rect.height) * 0.5 * 0.94
+        let base = min(rect.width, rect.height) * 0.5
         var points: [CGPoint] = []
         points.reserveCapacity(count)
 
         for index in 0..<count {
             let angle = Double(index) / Double(count) * 2 * Double.pi
-            let shape = sin(3 * angle + phase) * 0.65
-                + sin(5 * angle - phase * 1.35) * 0.25
-                + cos(7 * angle + phase * 0.7) * 0.10
+            let shape = sin(2 * angle + phaseA) * 0.46
+                + sin(3 * angle - phaseB + 0.8) * 0.29
+                + cos(5 * angle + phaseC) * 0.17
+                + sin(7 * angle - phaseA * 0.65 + 1.7) * 0.08
             let radius = base * (1 + CGFloat(irregularity) * CGFloat(shape))
             points.append(
                 CGPoint(
@@ -767,16 +769,22 @@ private struct NebulaBlob: Shape {
             )
         }
 
-        func midpoint(_ first: CGPoint, _ second: CGPoint) -> CGPoint {
-            CGPoint(x: (first.x + second.x) * 0.5, y: (first.y + second.y) * 0.5)
-        }
-
         var path = Path()
-        path.move(to: midpoint(points[count - 1], points[0]))
+        path.move(to: points[0])
         for index in 0..<count {
+            let previous = points[(index - 1 + count) % count]
             let current = points[index]
             let next = points[(index + 1) % count]
-            path.addQuadCurve(to: midpoint(current, next), control: current)
+            let following = points[(index + 2) % count]
+            let control1 = CGPoint(
+                x: current.x + (next.x - previous.x) / 6,
+                y: current.y + (next.y - previous.y) / 6
+            )
+            let control2 = CGPoint(
+                x: next.x - (following.x - current.x) / 6,
+                y: next.y - (following.y - current.y) / 6
+            )
+            path.addCurve(to: next, control1: control1, control2: control2)
         }
         path.closeSubpath()
         return path
@@ -784,8 +792,10 @@ private struct NebulaBlob: Shape {
 }
 
 struct NebulaOrbView: View {
-    @ObservedObject private var tc = TimeController.shared
+    private let tc = TimeController.shared
     @ObservedObject private var s = ClockSettings.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var timerState: TimerRunState = TimeController.shared.timerState
 
     private struct OrbPalette {
         let core: Color
@@ -800,11 +810,13 @@ struct NebulaOrbView: View {
         let swayX: Double
         let swayY: Double
         let wobble: Double
-        let shapePhase: Double
+        let shapeA: Double
+        let shapeB: Double
+        let shapeC: Double
     }
 
     private var palette: OrbPalette {
-        switch tc.timerState {
+        switch timerState {
         case .running:
             return OrbPalette(
                 core: rgb(132, 196, 255),
@@ -850,77 +862,91 @@ struct NebulaOrbView: View {
     }
 
     private var isStatic: Bool {
-        tc.timerState == .idle || tc.timerState == .paused
+        timerState == .idle || timerState == .paused
     }
 
     private var period: Double {
-        tc.timerState == .finished ? 2.6 : 5.2
+        timerState == .finished ? 2.6 : 5.2
+    }
+
+    private var animationPaused: Bool {
+        isStatic || !s.isVisible || reduceMotion
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: isStatic)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 15.0, paused: animationPaused)) { timeline in
             let motion = motion(at: timeline.date)
             ZStack {
                 NebulaBlob(
-                    phase: motion.shapePhase * 0.45,
-                    irregularity: 0.060
+                    phaseA: motion.shapeA,
+                    phaseB: motion.shapeB,
+                    phaseC: motion.shapeC,
+                    irregularity: 0.110
                 )
                     .fill(outerHaze)
-                    .frame(width: 82, height: 80)
-                    .blur(radius: 7)
+                    .frame(width: 82, height: 82)
+                    .blur(radius: 6.0)
                     .scaleEffect(
-                        x: 0.97 + 0.10 * motion.breath + 0.035 * motion.swayX,
-                        y: 0.97 + 0.10 * motion.breath - 0.035 * motion.swayY
+                        x: 0.98 + 0.055 * motion.breath + 0.015 * motion.swayX,
+                        y: 0.98 + 0.055 * motion.breath - 0.015 * motion.swayY
                     )
                     .rotationEffect(.degrees(2.4 * motion.wobble))
-                    .opacity(0.34 + 0.42 * motion.breath)
+                    .opacity(0.30 + 0.40 * motion.breath)
 
                 NebulaBlob(
-                    phase: motion.shapePhase * 0.72 + 1.2,
-                    irregularity: 0.050
+                    phaseA: motion.shapeB + 0.7,
+                    phaseB: motion.shapeC - 0.4,
+                    phaseC: motion.shapeA + 1.8,
+                    irregularity: 0.095
                 )
                     .fill(haloMist)
-                    .frame(width: 72, height: 70)
-                    .blur(radius: 6)
+                    .frame(width: 72, height: 72)
+                    .blur(radius: 5.0)
                     .scaleEffect(
-                        x: 0.97 + 0.08 * motion.breath + 0.03 * motion.swayY,
-                        y: 0.97 + 0.08 * motion.breath - 0.03 * motion.swayX
+                        x: 0.98 + 0.045 * motion.breath + 0.015 * motion.swayY,
+                        y: 0.98 + 0.045 * motion.breath - 0.015 * motion.swayX
                     )
                     .rotationEffect(.degrees(-1.8 * motion.wobble))
-                    .opacity(0.24 + 0.34 * motion.breath)
+                    .opacity(0.22 + 0.32 * motion.breath)
 
                 Ellipse()
                     .fill(lightWisp)
                     .frame(width: 46, height: 38)
                     .blur(radius: 10)
                     .offset(
-                        x: 5.5 * motion.swayX + 1.5 * motion.wobble,
-                        y: -4.5 * motion.swayY - 1.0 * motion.wobble
+                        x: 3.4 * motion.swayX + 1.0 * motion.wobble,
+                        y: -2.8 * motion.swayY - 0.8 * motion.wobble
                     )
                     .scaleEffect(
                         x: 0.94 + 0.12 * motion.wobble,
                         y: 0.93 + 0.10 * motion.breath
                     )
                     .rotationEffect(.degrees(4.0 * motion.wobble))
-                    .opacity(0.14 + 0.18 * motion.breath)
+                    .opacity(0.12 + 0.16 * motion.breath)
 
-                Circle()
+                NebulaBlob(
+                    phaseA: motion.shapeA + 2.1,
+                    phaseB: motion.shapeB * 0.9 + 1.3,
+                    phaseC: motion.shapeC * 0.8 - 0.8,
+                    irregularity: 0.120
+                )
                     .fill(orbGradient)
                     .frame(width: 58, height: 58)
-                    .blur(radius: 2.8)
-                    .scaleEffect(0.98 + 0.09 * motion.breath)
+                    .blur(radius: 1.8)
+                    .scaleEffect(0.98 + 0.07 * motion.breath)
                     .offset(
-                        x: 0.8 * motion.swayX,
-                        y: 0.6 * motion.swayY
+                        x: 0.6 * motion.swayX,
+                        y: 0.5 * motion.swayY
                     )
+                    .rotationEffect(.degrees(0.8 * motion.wobble))
 
                 Circle()
                     .fill(darkCloud)
                     .frame(width: 44, height: 44)
                     .blur(radius: 9.5)
                     .offset(
-                        x: 2.6 + 1.6 * motion.swayX,
-                        y: 3.4 + 1.3 * motion.swayY
+                        x: 1.2 + 1.0 * motion.swayX,
+                        y: 1.8 + 0.9 * motion.swayY
                     )
                     .scaleEffect(0.98 + 0.05 * motion.wobble)
                     .opacity(isStatic ? 0.14 : 0.14 + 0.05 * motion.breath)
@@ -929,25 +955,26 @@ struct NebulaOrbView: View {
                     .fill(innerGlow)
                     .frame(width: 38, height: 38)
                     .blur(radius: 6)
-                    .scaleEffect(0.84 + 0.22 * motion.breath)
+                    .scaleEffect(0.84 + 0.20 * motion.breath)
                     .offset(
-                        x: -1.2 * motion.swayY,
-                        y: -1.2 * motion.swayX
+                        x: -0.8 * motion.swayY,
+                        y: -0.8 * motion.swayX
                     )
-                    .opacity(0.30 + 0.58 * motion.breath)
+                    .opacity(0.30 + 0.50 * motion.breath)
 
                 Circle()
                     .fill(softHighlight)
                     .frame(width: 22, height: 22)
                     .blur(radius: 6)
                     .offset(
-                        x: -6.0 + 1.5 * motion.swayX,
-                        y: -8.0 + 1.5 * motion.swayY
+                        x: -4.8 + 1.2 * motion.swayX,
+                        y: -6.4 + 1.2 * motion.swayY
                     )
-                    .opacity(0.14 + 0.24 * motion.breath)
+                    .opacity(0.14 + 0.22 * motion.breath)
             }
         }
         .frame(width: V2.Size.orbWindow, height: V2.Size.orbWindow)
+        .onReceive(tc.$timerState) { timerState = $0 }
     }
 
     private func motion(at date: Date) -> OrbMotion {
@@ -957,19 +984,24 @@ struct NebulaOrbView: View {
                 swayX: 0.12,
                 swayY: -0.08,
                 wobble: 0.10,
-                shapePhase: 0.8
+                shapeA: 0.8,
+                shapeB: 2.0,
+                shapeC: 4.1
             )
         }
         let time = date.timeIntervalSinceReferenceDate
         let breath = 0.5 - 0.5 * cos(2 * Double.pi * time / period)
-        let shapePhase = sin(2 * Double.pi * time / 9.3) * 0.55
-            + cos(2 * Double.pi * time / 14.7) * 0.20
+        let shapeA = 2 * Double.pi * time / 11.3 + 0.8
+        let shapeB = 2 * Double.pi * time / 17.7 - 0.4
+        let shapeC = 2 * Double.pi * time / 23.9 + 1.6
         return OrbMotion(
             breath: breath,
             swayX: sin(2 * Double.pi * time / 8.1),
             swayY: cos(2 * Double.pi * time / 10.7),
             wobble: sin(2 * Double.pi * time / 6.4),
-            shapePhase: shapePhase
+            shapeA: shapeA,
+            shapeB: shapeB,
+            shapeC: shapeC
         )
     }
 
@@ -1011,11 +1043,11 @@ struct NebulaOrbView: View {
                 .init(color: palette.mid, location: 0.42),
                 .init(color: palette.edge, location: 0.64),
                 .init(color: palette.dark, location: 0.78),
-                .init(color: palette.dark.opacity(0.64), location: 0.86),
-                .init(color: palette.halo.opacity(0.22), location: 0.94),
+                .init(color: palette.dark.opacity(0.62), location: 0.87),
+                .init(color: palette.halo.opacity(0.26), location: 0.96),
                 .init(color: Color.clear, location: 1.0),
             ],
-            center: UnitPoint(x: 0.42, y: 0.38),
+            center: .center,
             startRadius: 0,
             endRadius: 30
         )
@@ -1028,7 +1060,7 @@ struct NebulaOrbView: View {
                 .init(color: palette.edge.opacity(0.16), location: 0.45),
                 .init(color: Color.clear, location: 1.0),
             ],
-            center: UnitPoint(x: 0.60, y: 0.58),
+            center: UnitPoint(x: 0.54, y: 0.52),
             startRadius: 0,
             endRadius: 25
         )
@@ -1041,7 +1073,7 @@ struct NebulaOrbView: View {
                 .init(color: palette.mid.opacity(0.08), location: 0.54),
                 .init(color: Color.clear, location: 1.0),
             ],
-            center: UnitPoint(x: 0.58, y: 0.44),
+            center: UnitPoint(x: 0.54, y: 0.46),
             startRadius: 0,
             endRadius: 24
         )
@@ -1054,7 +1086,7 @@ struct NebulaOrbView: View {
                 .init(color: palette.halo.opacity(0.28), location: 0.52),
                 .init(color: Color.clear, location: 1.0),
             ],
-            center: UnitPoint(x: 0.42, y: 0.38),
+            center: .center,
             startRadius: 0,
             endRadius: 18
         )
