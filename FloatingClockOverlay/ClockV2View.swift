@@ -759,20 +759,20 @@ private struct NebulaBlob: Shape {
     var phaseB: Double
     var phaseC: Double
     var irregularity: Double
-    var lobes: Int = 64
+    var lobes: Int = 18
 
     func path(in rect: CGRect) -> Path {
-        let count = max(24, lobes)
+        let count = max(12, lobes)
         let center = CGPoint(x: rect.midX, y: rect.midY)
-        let base = min(rect.width, rect.height) * 0.5
+        let base = min(rect.width, rect.height) * 0.5 * 0.94
         var points: [CGPoint] = []
         points.reserveCapacity(count)
 
         for index in 0..<count {
             let angle = Double(index) / Double(count) * 2 * Double.pi
-            let shape = sin(2 * angle + phaseA) * 0.46
-                + sin(3 * angle - phaseB + 0.8) * 0.34
-                + cos(4 * angle + phaseC) * 0.20
+            let shape = sin(2 * angle + phaseA) * 0.52
+                + sin(3 * angle - phaseB + 0.8) * 0.30
+                + cos(5 * angle + phaseC) * 0.18
             let radius = base * (1 + CGFloat(irregularity) * CGFloat(shape))
             points.append(
                 CGPoint(
@@ -782,22 +782,16 @@ private struct NebulaBlob: Shape {
             )
         }
 
+        func midpoint(_ first: CGPoint, _ second: CGPoint) -> CGPoint {
+            CGPoint(x: (first.x + second.x) * 0.5, y: (first.y + second.y) * 0.5)
+        }
+
         var path = Path()
-        path.move(to: points[0])
+        path.move(to: midpoint(points[count - 1], points[0]))
         for index in 0..<count {
-            let previous = points[(index - 1 + count) % count]
             let current = points[index]
             let next = points[(index + 1) % count]
-            let following = points[(index + 2) % count]
-            let control1 = CGPoint(
-                x: current.x + (next.x - previous.x) / 6,
-                y: current.y + (next.y - previous.y) / 6
-            )
-            let control2 = CGPoint(
-                x: next.x - (following.x - current.x) / 6,
-                y: next.y - (following.y - current.y) / 6
-            )
-            path.addCurve(to: next, control1: control1, control2: control2)
+            path.addQuadCurve(to: midpoint(current, next), control: current)
         }
         path.closeSubpath()
         return path
@@ -893,12 +887,12 @@ struct NebulaOrbView: View {
                     phaseA: motion.shapeA,
                     phaseB: motion.shapeB,
                     phaseC: motion.shapeC,
-                    irregularity: 0.220
+                    irregularity: 0.095
                 )
                     .fill(outerHaze)
                     .frame(width: 80, height: 80)
-                    .blur(radius: 3.2)
-                    .scaleEffect(0.99 + 0.040 * motion.breath)
+                    .blur(radius: 6.5)
+                    .scaleEffect(0.985 + 0.035 * motion.breath)
                     .rotationEffect(.degrees(1.6 * motion.flow))
                     .opacity(0.34 + 0.40 * motion.breath)
 
@@ -906,11 +900,11 @@ struct NebulaOrbView: View {
                     phaseA: motion.shapeB + 0.7,
                     phaseB: motion.shapeC - 0.4,
                     phaseC: motion.shapeA + 1.8,
-                    irregularity: 0.170
+                    irregularity: 0.085
                 )
                     .fill(haloMist)
                     .frame(width: 72, height: 72)
-                    .blur(radius: 2.6)
+                    .blur(radius: 5.5)
                     .scaleEffect(0.99 + 0.035 * motion.breath)
                     .rotationEffect(.degrees(-1.2 * motion.flow))
                     .opacity(0.24 + 0.30 * motion.breath)
@@ -934,15 +928,15 @@ struct NebulaOrbView: View {
                     phaseA: motion.shapeA + 2.1,
                     phaseB: motion.shapeB * 0.9 + 1.3,
                     phaseC: motion.shapeC * 0.8 - 0.8,
-                    irregularity: 0.140
+                    irregularity: 0.055
                 )
                     .fill(orbGradient)
                     .frame(width: 58, height: 58)
-                    .blur(radius: 0.9)
-                    .scaleEffect(0.985 + 0.035 * motion.breath)
+                    .blur(radius: 2.2)
+                    .scaleEffect(0.99 + 0.030 * motion.breath)
                     .offset(
-                        x: 1.0 * motion.flow,
-                        y: 0.8 * motion.wobble
+                        x: 0.35 * motion.flow,
+                        y: 0.25 * motion.wobble
                     )
 
                 Circle()

@@ -30,11 +30,10 @@ upstream licence and adds the personal v2 interface and work/break model.
 - The hover bar stays hidden while the work-start or timer-reset popover is
   open, so it cannot cover an edit.
 - Right-clicking the clock opens the same actions as a native context menu.
-- A collapsed clock becomes a slowly flowing, clearly asymmetric nebula orb
-  whose moving light breathes at 30 fps. Its glow stays inside the window at
-  full breath. Click the orb to expand; drag it to move it without expanding.
-  Expanding keeps the orb’s centre, so repeated collapse/expand does not make
-  the panel drift.
+- A collapsed clock becomes a softly asymmetric nebula orb with a stable,
+  gently morphing outline and slowly flowing light. Click the orb to expand;
+  drag it to move it without expanding. Expanding keeps the orb’s centre, so
+  repeated collapse/expand does not make the panel drift.
 - The small dial labels and base rings adapt to light and dark appearances, so
   they stay readable on both silver and dark backgrounds.
 - The clock remembers its display and position across relaunch and sleep/wake.
