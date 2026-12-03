@@ -383,7 +383,6 @@ struct WorkDialView: View {
     let diameter: CGFloat
     let vertical: Bool
     @ObservedObject private var s = ClockSettings.shared
-    @ObservedObject private var tc = TimeController.shared
     @State private var showStartEditor = false
 
     var body: some View {
@@ -392,7 +391,6 @@ struct WorkDialView: View {
         let mins = minutes % 60
         let limit = max(1, s.dailyWorkLimitHours) * 3600
         let progress = Double(s.workElapsedSeconds()) / Double(limit)
-        let paused = tc.isOnBreak
         let digitSize: CGFloat = vertical ? 21 : 27
         let labelSize: CGFloat = vertical ? 11 : 12
 
@@ -418,27 +416,18 @@ struct WorkDialView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
-                if paused {
-                    Text("pauza")
-                        .font(.system(size: labelSize, weight: .regular))
-                        .foregroundStyle(V2.Palette.dialLabel)
-                } else {
-                    Button {
-                        showStartEditor = true
-                    } label: {
-                        Text(s.workStartClockString())
-                            .font(.system(size: labelSize, weight: .regular))
-                            .foregroundStyle(V2.Palette.dialLabel)
-                            .padding(.horizontal, 4)
-                            .padding(.vertical, 1)
-                    }
-                    .buttonStyle(.plain)
-                    .popover(isPresented: $showStartEditor, arrowEdge: .bottom) {
-                        StartTimeEditorView()
-                    }
-                }
+                Text(s.workStartClockString())
+                    .font(.system(size: labelSize, weight: .regular))
+                    .foregroundStyle(V2.Palette.dialLabel)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .contentShape(Rectangle())
+                    .onTapGesture { showStartEditor = true }
             }
             .padding(.horizontal, 6)
+        }
+        .popover(isPresented: $showStartEditor, arrowEdge: .bottom) {
+            StartTimeEditorView()
         }
         .onChange(of: showStartEditor) { open in
             V2UIState.shared.setPopover("workStart", open: open)
@@ -458,6 +447,7 @@ struct TimerDialView: View {
     @ObservedObject private var tc = TimeController.shared
     @ObservedObject private var ui = V2UIState.shared
     @State private var showReset = false
+    @State private var pressPulse = false
 
     private var isAlert: Bool { tc.timerState == .finished }
     private var isBreak: Bool { tc.isOnBreak }
@@ -498,7 +488,8 @@ struct TimerDialView: View {
         case .running:      return "praca"
         case .paused:       return "pauza"
         case .finished:     return "zrób przerwę"
-        case .breakRunning, .breakPaused: return "przerwa"
+        case .breakRunning: return "przerwa"
+        case .breakPaused:  return "pauza"
         }
     }
 
@@ -562,8 +553,10 @@ struct TimerDialView: View {
             }
         }
         .opacity(alertPulseOpacity)
+        .scaleEffect(pressPulse ? 0.93 : 1)
         .contentShape(Circle())
         .gesture(timerGesture)
+        .onChange(of: tc.timerState) { _ in pressPulseNow() }
         .popover(isPresented: $showReset, arrowEdge: .bottom) {
             TimerResetView()
         }
@@ -593,7 +586,19 @@ struct TimerDialView: View {
         case .idle, .paused: tc.timerStart()
         case .running:       tc.timerPause()
         case .finished:      tc.breakStart()
-        case .breakRunning, .breakPaused: break
+        case .breakRunning:  tc.breakPause()
+        case .breakPaused:   tc.breakResume()
+        }
+    }
+
+    /// A quick press-in and spring-back is the "yes, it registered" cue the
+    /// dial needs before the digits visibly change.
+    private func pressPulseNow() {
+        withAnimation(.easeOut(duration: 0.08)) { pressPulse = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.62)) {
+                pressPulse = false
+            }
         }
     }
 }
@@ -621,7 +626,7 @@ private struct TimerResetView: View {
                 tc.timerReset()
                 dismiss()
             } label: {
-                Text("Reset do \(durationText)")
+                Text("Reset pracy do \(durationText)")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color(hex: "DCE6F5"))
                     .frame(maxWidth: .infinity)
@@ -630,9 +635,29 @@ private struct TimerResetView: View {
                     .cornerRadius(8)
             }
             .buttonStyle(.plain)
+
+            Button {
+                tc.finishBreak()
+                dismiss()
+            } label: {
+                Text("Reset przerwy")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color(hex: "DCE6F5"))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 36)
+                    .background(V2.Palette.breakGreen)
+                    .cornerRadius(8)
+            }
+            .buttonStyle(.plain)
+
+            if !tc.isOnBreak {
+                Text("Reset przerwy działa w trakcie przerwy.")
+                    .font(.system(size: 11, weight: .regular))
+                    .foregroundStyle(V2.Palette.secondary)
+            }
         }
         .padding(14)
-        .frame(width: 240)
+        .frame(width: 250)
         .background(V2Material(material: .popover))
         .background(V2.Palette.popoverTint)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -697,11 +722,11 @@ struct StartTimeEditorView: View {
                 TextField("11:22", text: $text)
                     .textFieldStyle(.plain)
                     .font(.system(size: 14))
-                    .foregroundStyle(V2.Palette.digits)
+                    .foregroundStyle(Color(hex: "E8EEF8"))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 8)
                     .frame(height: 36)
-                    .background(Color.black.opacity(0.25))
+                    .background(Color(hex: "1B2C46"))
                     .overlay(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .strokeBorder(V2.Palette.ringTrack, lineWidth: 1)
@@ -730,13 +755,13 @@ struct StartTimeEditorView: View {
                 }
                 .buttonStyle(.plain)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color(hex: "C2D0E6"))
+                .foregroundStyle(Color(hex: "DCE6F5"))
                 .padding(.horizontal, 10)
                 .frame(height: 36)
-                .background(Color.white.opacity(0.035))
+                .background(Color(hex: "1E3659"))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color(hex: "2A4268"), lineWidth: 1)
+                        .strokeBorder(Color(hex: "3A5A86"), lineWidth: 1)
                 )
                 .cornerRadius(8)
             }

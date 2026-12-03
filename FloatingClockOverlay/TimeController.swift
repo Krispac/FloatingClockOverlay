@@ -32,6 +32,12 @@ final class TimeController: ObservableObject {
         timerRemaining       = d
         timerPausedRemaining = d
         restoreTimerIfNeeded()
+        // A break can be interrupted by a crash or a manual quit. Without a
+        // restore payload the timer comes back idle, so do not leave the work
+        // counter paused forever.
+        if !isOnBreak && ClockSettings.shared.workBreakStartedAt > 0 {
+            ClockSettings.shared.workBreakStartedAt = 0
+        }
 
         tickSink = Timer.publish(every: 0.1, on: .main, in: .common)
             .autoconnect()
@@ -86,12 +92,6 @@ final class TimeController: ObservableObject {
             timerState = .breakPaused
         default:
             break
-        }
-
-        // A break can be interrupted by a crash or a manual quit. If no break
-        // state came back, do not leave the work counter paused forever.
-        if !isOnBreak && ClockSettings.shared.workBreakStartedAt > 0 {
-            ClockSettings.shared.workBreakStartedAt = 0
         }
 
         #if DEBUG

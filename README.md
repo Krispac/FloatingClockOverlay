@@ -14,15 +14,19 @@ upstream licence and adds the personal v2 interface and work/break model.
 
 - One panel in horizontal (392 × 136 pt) or vertical (108 × 308 pt) layout.
 - Work dial: elapsed work today, rounded **down** to full 15 minutes, plus the
-  start time. During a break it shows the label **pauza**.
-- Timer dial: click to start / pause / resume. When it reaches zero, click
-  again to begin the break. The red grace counter counts up from zero and
-  keeps running after 15 minutes, so the delay is always visible; the
-  overdue gong still fires when that window ends.
-- Double-click the timer dial to open its reset panel. The single reset action
-  restores the configured work interval from Settings without starting it;
-  from a break it returns to work instead of starting another break. Start the
-  timer manually when ready.
+  start time. The start time stays visible during a break; the break state is
+  shown on the timer dial.
+- Timer dial: click to start / pause / resume, and during a break to pause or
+  resume the break. Each click that changes the state gives a quick press-in
+  and spring-back, so the click reads as registered. When the dial reaches
+  zero, click again to begin the break. The red grace counter counts up from
+  zero and keeps running after 15 minutes, so the delay is always visible;
+  the overdue gong still fires when that window ends.
+- Double-click the timer dial to open its reset panel. **Reset pracy** restores
+  the configured work interval from Settings without starting it. **Reset
+  przerwy** (green, same green as the break ring) ends the current break and
+  returns to the work timer; outside a break it is a no-op with a short hint.
+  Start the timer manually when ready.
 - A long press on the break dial for one second ends the break early.
 - Clock dial: current `HH:mm`.
 - A separate control bar appears after ~0.4 s of hover, disappears ~0.8 s
