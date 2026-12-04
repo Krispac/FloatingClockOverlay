@@ -383,14 +383,16 @@ struct WorkDialView: View {
     let diameter: CGFloat
     let vertical: Bool
     @ObservedObject private var s = ClockSettings.shared
+    @ObservedObject private var ticker = V2ClockTicker.shared
     @State private var showStartEditor = false
 
     var body: some View {
-        let minutes = s.workElapsedRoundedMinutes()
+        let now = ticker.now
+        let minutes = s.workElapsedRoundedMinutes(now: now)
         let hours = minutes / 60
         let mins = minutes % 60
         let limit = max(1, s.dailyWorkLimitHours) * 3600
-        let progress = Double(s.workElapsedSeconds()) / Double(limit)
+        let progress = Double(s.workElapsedSeconds(now: now)) / Double(limit)
         let digitSize: CGFloat = vertical ? 21 : 27
         let labelSize: CGFloat = vertical ? 11 : 12
 
@@ -416,7 +418,7 @@ struct WorkDialView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
-                Text(s.workStartClockString())
+                Text(s.workStartClockString(now: now))
                     .font(.system(size: labelSize, weight: .regular))
                     .foregroundStyle(V2.Palette.dialLabel)
                     .padding(.horizontal, 6)
