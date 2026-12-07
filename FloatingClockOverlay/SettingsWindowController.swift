@@ -30,9 +30,19 @@ class SettingsWindowController: NSWindowController, NSWindowDelegate {
     // MARK: - Show
 
     func show() {
+        if let window, !Self.isTitleBarReachable(window.frame) {
+            // The autosaved frame can point at a display that is no longer
+            // connected. Re-center instead of opening the settings off-screen.
+            window.center()
+        }
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private static func isTitleBarReachable(_ frame: NSRect) -> Bool {
+        let titleBar = NSRect(x: frame.minX, y: frame.maxY - 28, width: frame.width, height: 28)
+        return NSScreen.screens.contains { $0.visibleFrame.intersects(titleBar) }
     }
 
     // MARK: - NSWindowDelegate
