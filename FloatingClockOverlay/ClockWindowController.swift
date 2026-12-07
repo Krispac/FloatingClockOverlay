@@ -160,6 +160,10 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
             self, selector: #selector(bringToFront),
             name: NSWorkspace.didActivateApplicationNotification, object: nil
         )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(handleAppResignActive),
+            name: NSApplication.didResignActiveNotification, object: nil
+        )
         guard restoresSavedPosition else { return }
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(handleWillSleep),
@@ -641,9 +645,15 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
         restoreAfterDisplayChange()
     }
 
+    @objc private func handleAppResignActive(_ notification: Notification) {
+        // Losing focus dismisses our popovers; their bindings may stay stale.
+        V2UIState.shared.clearPopovers()
+    }
+
     private func restoreAfterDisplayChange() {
         guard restoresSavedPosition else { return }
         hideBar()
+        V2UIState.shared.clearPopovers()
         if s.windowScreenID != 0 || !s.windowScreenName.isEmpty {
             beginSavedScreenRestore()
         } else {
@@ -655,6 +665,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
 
     func windowDidMove(_ notification: Notification) {
         hideBar()
+        V2UIState.shared.clearPopovers()
         guard NSEvent.pressedMouseButtons != 0 else {
             if !isRestoringPosition { savePosition() }
             return
@@ -666,6 +677,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
 
     func windowDidResize(_ notification: Notification) {
         hideBar()
+        V2UIState.shared.clearPopovers()
     }
 }
 

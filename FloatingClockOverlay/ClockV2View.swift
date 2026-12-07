@@ -122,6 +122,15 @@ final class V2UIState: ObservableObject {
         }
         suppressesHoverBar = !openPopovers.isEmpty
     }
+
+    /// A popover can be dismissed by the system (window move, display change,
+    /// app deactivation) without the SwiftUI binding reporting it. Without
+    /// this the stale flag keeps the hover bar hidden until relaunch.
+    func clearPopovers() {
+        guard !openPopovers.isEmpty || suppressesHoverBar else { return }
+        openPopovers.removeAll()
+        suppressesHoverBar = false
+    }
 }
 
 final class V2ClockTicker: ObservableObject {
