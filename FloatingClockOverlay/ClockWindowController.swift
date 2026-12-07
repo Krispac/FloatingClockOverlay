@@ -28,6 +28,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
     private var hoverShownAt: Date?
     private var hoverLeftAt: Date?
     private var barShown = false
+    private var barShownSince = Date.distantPast
 
     private var isRestoringPosition = false
     private var ignoreSystemPositionSaves = false
@@ -106,6 +107,14 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
             .dropFirst()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.applyLayoutChange() }
+            .store(in: &cancellables)
+
+        // The 0.1 s hover timer can be throttled or dropped by the system
+        // while the app is in the background. The clock ticker is the one
+        // timer we know keeps running, so it doubles as a hover watchdog.
+        V2ClockTicker.shared.$now
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.hoverTick() }
             .store(in: &cancellables)
 
         s.$isClickThrough
@@ -317,7 +326,9 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
 
         if zone.contains(mouse) {
             hoverLeftAt = nil
-            if !barShown {
+            if barShown {
+                ensureBarIsActuallyVisible()
+            } else {
                 if hoverShownAt == nil { hoverShownAt = Date() }
                 if let start = hoverShownAt, Date().timeIntervalSince(start) >= 0.4 {
                     showBar()
@@ -331,6 +342,18 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
                     hideBar()
                 }
             }
+        }
+    }
+
+    /// A display switch, another Space or an interrupted fade can leave the
+    /// panel "shown" in our state while the window server keeps it invisible.
+    /// Then every hover is a no-op until relaunch.
+    private func ensureBarIsActuallyVisible() {
+        guard Date().timeIntervalSince(barShownSince) >= 0.5 else { return }
+        guard let bar = barPanel else { barShown = false; return }
+        if !bar.isVisible || !bar.isOnActiveSpace || bar.alphaValue < 0.9 {
+            barShown = false
+            showBar()
         }
     }
 
@@ -358,6 +381,9 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
             bar.contentView = V2HostingView(rootView: V2ControlBarView(vertical: vertical))
             barLayoutIsVertical = vertical
         }
+        // Reasserting the behaviour also pulls a panel back that the window
+        // server parked on another Space.
+        bar.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         if bar.frame.size != size { bar.setContentSize(size) }
 
         let target = barOrigin(for: size, vertical: vertical)
@@ -371,6 +397,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
         bar.alphaValue = 0
         bar.orderFrontRegardless()
         barShown = true
+        barShownSince = Date()
 
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.18
@@ -384,6 +411,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
     private var isBarBelowClock: Bool { lastBarWasBelow }
 
     private func hideBar() {
+        barShownSince = .distantPast
         guard let bar = barPanel, barShown else { return }
         barShown = false
         NSAnimationContext.runAnimationGroup { ctx in
