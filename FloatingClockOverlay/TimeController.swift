@@ -140,6 +140,12 @@ final class TimeController: ObservableObject {
                 #endif
             }
         }
+
+        // Self-heal: a work pause left behind by a crash, a quit mid-break or
+        // an older build must not freeze the work counter forever.
+        if !isOnBreak, ClockSettings.shared.workBreakStartedAt > 0 {
+            ClockSettings.shared.endWorkPause()
+        }
     }
 
     // MARK: - Timer Controls
@@ -222,6 +228,8 @@ final class TimeController: ObservableObject {
         breakEndDate         = nil
         timerRemaining       = breakPausedRemaining
         timerState           = .breakPaused
+        // A paused break is not rest: the work counter starts again.
+        ClockSettings.shared.endWorkPause()
     }
 
     func breakResume() {
@@ -232,6 +240,7 @@ final class TimeController: ObservableObject {
         }
         breakEndDate = Date().addingTimeInterval(breakPausedRemaining)
         timerState   = .breakRunning
+        ClockSettings.shared.beginWorkPause()
     }
 
     /// Manual mode switch: enter a fresh break now, from work or from a break.
