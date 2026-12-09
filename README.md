@@ -79,6 +79,9 @@ The bar contains, from left / top:
 The start time shown under the work dial is clickable. The popover offers
 **Ustaw** and **Od teraz**.
 
+When the work time passes the daily limit, the collapsed orb and the work
+dial glow softly red (the same red used when the timer finishes).
+
 ## Build
 
 Requirements: macOS 12+, Xcode 14+.

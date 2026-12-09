@@ -75,6 +75,9 @@ enum V2 {
         static let lilac       = Color(hex: "C9A8D2")
         static let alertFill   = Color(red: 100/255, green: 20/255, blue: 35/255).opacity(0.26)
         static let alertTrack  = Color(red: 160/255, green: 50/255, blue: 70/255).opacity(0.20)
+        /// Same red as the finished orb, reused for the daily-limit warning.
+        static let overLimitGlow = Color(red: 239/255, green: 77/255, blue: 104/255)
+        static let overLimitCore = Color(red: 255/255, green: 170/255, blue: 182/255)
 
         private static func adaptive(light: NSColor, dark: NSColor) -> Color {
             Color(nsColor: NSColor(name: nil) { appearance in
@@ -402,6 +405,7 @@ struct WorkDialView: View {
         let mins = minutes % 60
         let limit = max(1, s.dailyWorkLimitHours) * 3600
         let progress = Double(s.workElapsedSeconds(now: now)) / Double(limit)
+        let overLimit = progress > 1
         let digitSize: CGFloat = vertical ? 21 : 27
         let labelSize: CGFloat = vertical ? 11 : 12
 
@@ -409,7 +413,7 @@ struct WorkDialView: View {
             diameter: diameter,
             trackColor: V2.Palette.dialTrack,
             progress: progress,
-            progressColor: V2.Palette.progress,
+            progressColor: overLimit ? V2.Palette.overLimitGlow : V2.Palette.progress,
             dashed: false,
             holdProgress: 0
         ) {
@@ -418,14 +422,18 @@ struct WorkDialView: View {
                     Text(String(format: "%d:%02d", hours, mins))
                         .font(V2.digits(digitSize))
                         .tracking(V2.tracking(digitSize))
-                        .foregroundStyle(V2.Palette.digits)
+                        .foregroundStyle(overLimit ? V2.Palette.alertText : V2.Palette.digits)
                     Text("h")
                         .font(.system(size: labelSize, weight: .regular))
-                        .foregroundStyle(V2.Palette.dialLabel)
+                        .foregroundStyle(overLimit ? V2.Palette.alertText : V2.Palette.dialLabel)
                         .padding(.top, vertical ? 1 : 2)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+                .shadow(
+                    color: overLimit ? V2.Palette.overLimitGlow.opacity(0.5) : .clear,
+                    radius: 6
+                )
 
                 Text(s.workStartClockString(now: now))
                     .font(.system(size: labelSize, weight: .regular))
@@ -437,6 +445,13 @@ struct WorkDialView: View {
             }
             .padding(.horizontal, 6)
         }
+        .background(
+            Circle()
+                .fill(V2.Palette.overLimitGlow.opacity(overLimit ? 0.22 : 0))
+                .scaleEffect(1.08)
+                .blur(radius: 12)
+        )
+        .animation(.easeInOut(duration: 0.8), value: overLimit)
         .popover(isPresented: $showStartEditor, arrowEdge: .bottom) {
             StartTimeEditorView()
         }
@@ -831,6 +846,7 @@ private struct NebulaBlob: Shape {
 struct NebulaOrbView: View {
     private let tc = TimeController.shared
     @ObservedObject private var s = ClockSettings.shared
+    @ObservedObject private var ticker = V2ClockTicker.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var timerState: TimerRunState = TimeController.shared.timerState
 
@@ -918,10 +934,33 @@ struct NebulaOrbView: View {
         isStatic || !s.isVisible || reduceMotion
     }
 
+    private var isOverDailyLimit: Bool {
+        s.workElapsedSeconds(now: ticker.now) > Double(max(1, s.dailyWorkLimitHours)) * 3600
+    }
+
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: animationPaused)) { timeline in
             let motion = motion(at: timeline.date)
             ZStack {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            stops: [
+                                .init(color: Color.clear, location: 0.48),
+                                .init(color: V2.Palette.overLimitGlow.opacity(0.34), location: 0.66),
+                                .init(color: V2.Palette.overLimitCore.opacity(0.12), location: 0.80),
+                                .init(color: Color.clear, location: 1.0),
+                            ],
+                            center: .center,
+                            startRadius: 0,
+                            endRadius: 46
+                        )
+                    )
+                    .frame(width: 92, height: 92)
+                    .blur(radius: 4)
+                    .scaleEffect(0.97 + 0.05 * motion.breath)
+                    .opacity(isOverDailyLimit ? 0.70 + 0.30 * motion.breath : 0)
+
                 NebulaBlob(
                     phaseA: motion.shapeA,
                     phaseB: motion.shapeB,
