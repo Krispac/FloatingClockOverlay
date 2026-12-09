@@ -96,9 +96,7 @@ struct SettingsView: View {
         HStack {
             Text(title)
             Spacer()
-            Text("\(value.wrappedValue) \(unit)")
-                .font(.system(size: 12).monospacedDigit())
-                .foregroundStyle(.secondary)
+            NumberField(value: value, range: range, unit: unit)
             Stepper("", value: value, in: range)
                 .labelsHidden()
         }
@@ -108,5 +106,46 @@ struct SettingsView: View {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
         return "Floating Clock Overlay v\(v) (\(b))"
+    }
+}
+
+/// A number that can be typed directly or stepped, clamped to its range.
+private struct NumberField: View {
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+    let unit: String
+
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            TextField("", text: $text)
+                .textFieldStyle(.roundedBorder)
+                .controlSize(.small)
+                .multilineTextAlignment(.trailing)
+                .font(.system(size: 12).monospacedDigit())
+                .frame(width: 54)
+                .focused($focused)
+                .onSubmit(commit)
+                .onChange(of: focused) { isFocused in
+                    if !isFocused { commit() }
+                }
+            Text(unit)
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+        }
+        .onAppear { text = String(value) }
+        .onChange(of: value) { newValue in
+            if !focused { text = String(newValue) }
+        }
+    }
+
+    private func commit() {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        if let typed = Int(trimmed) {
+            value = min(range.upperBound, max(range.lowerBound, typed))
+        }
+        text = String(value)
     }
 }
