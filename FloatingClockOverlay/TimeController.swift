@@ -32,12 +32,6 @@ final class TimeController: ObservableObject {
         timerRemaining       = d
         timerPausedRemaining = d
         restoreTimerIfNeeded()
-        // A break can be interrupted by a crash or a manual quit. Without a
-        // restore payload the timer comes back idle, so do not leave the work
-        // counter paused forever.
-        if !isOnBreak && ClockSettings.shared.workBreakStartedAt > 0 {
-            ClockSettings.shared.workBreakStartedAt = 0
-        }
 
         tickSink = Timer.publish(every: 0.1, on: .main, in: .common)
             .autoconnect()
@@ -141,11 +135,6 @@ final class TimeController: ObservableObject {
             }
         }
 
-        // Self-heal: a work pause left behind by a crash, a quit mid-break or
-        // an older build must not freeze the work counter forever.
-        if !isOnBreak, ClockSettings.shared.workBreakStartedAt > 0 {
-            ClockSettings.shared.endWorkPause()
-        }
     }
 
     // MARK: - Timer Controls
@@ -183,7 +172,6 @@ final class TimeController: ObservableObject {
         timerRemaining       = d
         timerState           = .idle
         GentleGong.shared.stop()
-        ClockSettings.shared.endWorkPause()
     }
 
     private var settingsDuration: TimeInterval {
@@ -219,7 +207,6 @@ final class TimeController: ObservableObject {
         timerRemaining       = duration
         breakEndDate         = Date().addingTimeInterval(duration)
         timerState           = .breakRunning
-        ClockSettings.shared.beginWorkPause()
     }
 
     func breakPause() {
@@ -228,8 +215,6 @@ final class TimeController: ObservableObject {
         breakEndDate         = nil
         timerRemaining       = breakPausedRemaining
         timerState           = .breakPaused
-        // A paused break is not rest: the work counter starts again.
-        ClockSettings.shared.endWorkPause()
     }
 
     func breakResume() {
@@ -240,7 +225,6 @@ final class TimeController: ObservableObject {
         }
         breakEndDate = Date().addingTimeInterval(breakPausedRemaining)
         timerState   = .breakRunning
-        ClockSettings.shared.beginWorkPause()
     }
 
     /// Manual mode switch: enter a fresh break now, from work or from a break.
@@ -261,7 +245,6 @@ final class TimeController: ObservableObject {
         timerRemaining       = duration
         breakEndDate         = Date().addingTimeInterval(duration)
         timerState           = .breakRunning
-        ClockSettings.shared.beginWorkPause()
     }
 
     func finishBreak() {
@@ -272,7 +255,6 @@ final class TimeController: ObservableObject {
         timerPausedRemaining = d
         timerRemaining       = d
         timerState           = .idle
-        ClockSettings.shared.endWorkPause()
         // No gong by default: the problem is missed breaks, not long ones.
         if ClockSettings.shared.breakEndSoundEnabled && ClockSettings.shared.gongEnabled {
             GentleGong.shared.play()

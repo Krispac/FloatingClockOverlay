@@ -33,8 +33,6 @@ final class ClockSettings: ObservableObject {
     @Published var workStartMinute: Int
     @Published var workSessionStart: Date
     @Published var workStartOverride: Date?
-    @Published var workBreakAccumulated: Double
-    @Published var workBreakStartedAt: Double
 
     // MARK: - Saved window position
     @Published var windowX: Double
@@ -88,9 +86,6 @@ final class ClockSettings: ObservableObject {
         gongEnabled           = bool("gongEnabled", default: true)
         gongVolume            = min(1, max(0, dbl("gongVolume", default: 1)))
         breakEndSoundEnabled  = bool("breakEndSoundEnabled", default: false)
-        workBreakAccumulated  = max(0, dbl("workBreakAccumulated", default: 0))
-        workBreakStartedAt    = max(0, dbl("workBreakStartedAt", default: 0))
-
         workStartManual    = bool("workStartManual", default: false)
         workStartManualDay = str("workStartManualDay") ?? ""
         workStartHour      = min(23, max(0, int("workStartHour", default: 8)))
@@ -172,8 +167,6 @@ final class ClockSettings: ObservableObject {
                 d.removeObject(forKey: "workStartOverride")
             }
         }.store(in: &cancellables)
-        $workBreakAccumulated.dropFirst().sink { d.set($0, forKey: "workBreakAccumulated") }.store(in: &cancellables)
-        $workBreakStartedAt.dropFirst().sink { d.set($0, forKey: "workBreakStartedAt") }.store(in: &cancellables)
         $windowX          .dropFirst().sink { d.set($0, forKey: "windowX") }.store(in: &cancellables)
         $windowY          .dropFirst().sink { d.set($0, forKey: "windowY") }.store(in: &cancellables)
         $windowScreenOffsetX.dropFirst().sink { d.set($0, forKey: "windowScreenOffsetX") }.store(in: &cancellables)
@@ -246,8 +239,6 @@ final class ClockSettings: ObservableObject {
         let startsNewDay = !calendar.isDate(workSessionStart, inSameDayAs: now) || workSessionStart > now
         if startsNewDay {
             workSessionStart = now
-            workBreakAccumulated = 0
-            workBreakStartedAt = 0
             refreshWorkSessionStartFromSystemLog(now: now)
         }
     }
@@ -282,14 +273,11 @@ final class ClockSettings: ObservableObject {
         return workSessionStart
     }
 
-    /// Work seconds today, excluding time spent on breaks. While a break is
-    /// running the counter stands still, so the dial does not grow during rest.
+    /// Work seconds today: wall-clock time since the day's start. This is
+    /// deliberately independent of the break timer; the dial must not freeze
+    /// or accumulate timer state.
     func workElapsedSeconds(now: Date = Date()) -> TimeInterval {
-        let runningBreak = workBreakStartedAt > 0
-            ? max(0, now.timeIntervalSince1970 - workBreakStartedAt)
-            : 0
-        let paused = workBreakAccumulated + runningBreak
-        return max(0, now.timeIntervalSince(workStartDate(now: now)) - paused)
+        max(0, now.timeIntervalSince(workStartDate(now: now)))
     }
 
     /// The pane intentionally has no seconds and rounds DOWN to full quarter
@@ -297,17 +285,6 @@ final class ClockSettings: ObservableObject {
     /// along than it really was.
     func workElapsedRoundedMinutes(now: Date = Date()) -> Int {
         Int(floor(workElapsedSeconds(now: now) / 900.0)) * 15
-    }
-
-    func beginWorkPause(now: Date = Date()) {
-        guard workBreakStartedAt == 0 else { return }
-        workBreakStartedAt = now.timeIntervalSince1970
-    }
-
-    func endWorkPause(now: Date = Date()) {
-        guard workBreakStartedAt > 0 else { return }
-        workBreakAccumulated += max(0, now.timeIntervalSince1970 - workBreakStartedAt)
-        workBreakStartedAt = 0
     }
 
     func workStartClockString(now: Date = Date()) -> String {
@@ -318,8 +295,6 @@ final class ClockSettings: ObservableObject {
         refreshWorkSessionStartIfNeeded(now: now)
         workStartManual = false
         workStartOverride = now
-        workBreakAccumulated = 0
-        workBreakStartedAt = 0
     }
 
     /// Manual start for today only; tomorrow falls back to the first wake.
@@ -328,8 +303,6 @@ final class ClockSettings: ObservableObject {
         workStartHour = min(23, max(0, hour))
         workStartMinute = min(59, max(0, minute))
         markManualStartToday()
-        workBreakAccumulated = 0
-        workBreakStartedAt = 0
     }
 
     private static let clockFormatter: DateFormatter = {
