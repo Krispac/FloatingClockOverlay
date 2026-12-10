@@ -346,10 +346,10 @@ private struct V2MenuButton: View {
         } label: {
             Image(systemName: "line.3.horizontal")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(V2.Palette.icon.opacity(hovering ? 1.0 : 0.55))
+                .foregroundStyle(V2.Palette.icon.opacity(hovering ? 1.0 : 0.75))
                 .frame(width: 22, height: 22)
                 .background(
-                    Circle().fill(Color.white.opacity(hovering ? 0.10 : 0.04))
+                    Circle().fill(Color.white.opacity(hovering ? 0.12 : 0.06))
                 )
                 .contentShape(Circle())
         }
