@@ -162,12 +162,22 @@ FloatingClockOverlay/
 The bundled Oxanium font is licensed under the SIL Open Font License; the
 licence text ships inside the app bundle.
 
+## Testing without touching the desktop
+
+`make snapshots` compiles the SwiftUI views into a small offscreen binary,
+renders them to PNGs in `build/snapshots/` (settings, normal panel, over-limit
+panel, orb) and runs checks for the number fields (comma decimals, clamping,
+half-hour rounding). The harness uses its own `UserDefaults` domain: it never
+opens a window, moves the pointer, or changes the running app's settings.
+
 ## Notes
 
 - The upstream auto-updater and install tracker are disabled in this fork
   (`ForkConfig.disablesUpstreamServices`).
-- Work-start detection reads `pmset -g log` for the first full wake, boot or
-  display-on of the day. DarkWake maintenance events are ignored.
+- Work-start detection reads `pmset -g log` and prefers the first display-on
+  of the day, falling back to wake/boot. A machine left awake overnight no
+  longer starts the clock at midnight; the start is corrected when the display
+  comes on or the app relaunches.
 - Timer and break state live in memory; `timerRestore` is only the handoff
   used when replacing the app during an active timer.
 

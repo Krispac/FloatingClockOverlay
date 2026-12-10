@@ -44,7 +44,10 @@ final class TimeController: ObservableObject {
                 if !enabled { GentleGong.shared.stop() }
             }
 
-        requestNotificationPermission()
+        // The offscreen snapshot harness must not ask for notifications.
+        if ProcessInfo.processInfo.environment["FCO_HEADLESS_RENDER"] != "1" {
+            requestNotificationPermission()
+        }
     }
 
     /// One-shot handoff used when the app is replaced while a timer is active.

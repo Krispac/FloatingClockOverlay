@@ -2,6 +2,7 @@ import SwiftUI
 import Combine
 import ServiceManagement
 import CoreGraphics
+import AppKit
 
 /// Single source of truth for the v2 clock. The old theme, size, stopwatch and
 /// multi-pane settings are intentionally gone: a v2 clock is always the same
@@ -20,7 +21,7 @@ final class ClockSettings: ObservableObject {
     @Published var workBeforeBreakMinutes: Int
     @Published var breakMinutes: Int
     @Published var breakGraceMinutes: Int
-    @Published var dailyWorkLimitHours: Int
+    @Published var dailyWorkLimitHours: Double
     @Published var breakColorIsGreen: Bool
     @Published var gongEnabled: Bool
     @Published var gongVolume: Double
@@ -81,7 +82,8 @@ final class ClockSettings: ObservableObject {
         }
         breakMinutes          = min(60, max(1, int("breakMinutes", default: 5)))
         breakGraceMinutes     = min(60, max(5, int("breakGraceMinutes", default: 15)))
-        dailyWorkLimitHours   = min(16, max(1, int("dailyWorkLimitHours", default: 8)))
+        let dailyLimit = dbl("dailyWorkLimitHours", default: 8)
+        dailyWorkLimitHours = min(16, max(1, (dailyLimit * 2).rounded() / 2))
         breakColorIsGreen     = bool("breakColorIsGreen", default: true)
         gongEnabled           = bool("gongEnabled", default: true)
         gongVolume            = min(1, max(0, dbl("gongVolume", default: 1)))
@@ -187,6 +189,16 @@ final class ClockSettings: ObservableObject {
             queue: .main
         ) { [weak self] _ in
             self?.refreshWorkSessionStartIfNeeded(requireAwakeDisplay: true)
+        }
+
+        // The day change at midnight can start the clock at 00:00 while the
+        // display stayed off. Prefer the first display-on from the power log.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.screensDidWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.refreshWorkSessionStartFromSystemLog()
         }
     }
 
@@ -322,14 +334,21 @@ final class ClockSettings: ObservableObject {
     /// day would otherwise start counting from that relaunch, so recover the
     /// first real start of the day from the power log.
     func refreshWorkSessionStartFromSystemLog(now: Date = Date()) {
+        if workStartManual && workStartManualDay == Self.dayKey(now) { return }
+        if let override = workStartOverride,
+           Calendar.current.isDate(override, inSameDayAs: now) { return }
         let key = Self.dayKey(now)
         DispatchQueue.global(qos: .utility).async {
             guard let wake = Self.firstSystemStartToday(dayKey: key) else { return }
             DispatchQueue.main.async {
-                guard wake <= Date(),
-                      Calendar.current.isDate(wake, inSameDayAs: Date())
+                let current = Date()
+                guard wake <= current,
+                      Calendar.current.isDate(wake, inSameDayAs: current)
                 else { return }
-                if self.workSessionStart > wake {
+                // The log is the source of truth for the first real activity:
+                // it moves the start earlier after a late relaunch, and later
+                // when the day changed at midnight with the display off.
+                if abs(self.workSessionStart.timeIntervalSince(wake)) >= 60 {
                     self.workSessionStart = wake
                 }
             }
@@ -372,7 +391,9 @@ final class ClockSettings: ObservableObject {
                 earliestDisplayOn = date
             }
         }
-        return earliestWakeOrBoot ?? earliestDisplayOn
+        // A boot or wake in the middle of the night is not the start of work;
+        // the moment the display first came on is the better proxy.
+        return earliestDisplayOn ?? earliestWakeOrBoot
     }
 }
 

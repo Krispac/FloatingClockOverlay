@@ -403,7 +403,7 @@ struct WorkDialView: View {
         let minutes = s.workElapsedRoundedMinutes(now: now)
         let hours = minutes / 60
         let mins = minutes % 60
-        let limit = max(1, s.dailyWorkLimitHours) * 3600
+        let limit = max(1.0, s.dailyWorkLimitHours) * 3600
         let progress = Double(s.workElapsedSeconds(now: now)) / Double(limit)
         let overLimit = progress > 1
         let digitSize: CGFloat = vertical ? 21 : 27
@@ -935,7 +935,7 @@ struct NebulaOrbView: View {
     }
 
     private var isOverDailyLimit: Bool {
-        s.workElapsedSeconds(now: ticker.now) > Double(max(1, s.dailyWorkLimitHours)) * 3600
+        s.workElapsedSeconds(now: ticker.now) > max(1.0, s.dailyWorkLimitHours) * 3600
     }
 
     var body: some View {

@@ -7,7 +7,7 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 section("Praca") {
-                    stepper("Dzienny limit", value: $s.dailyWorkLimitHours, range: 1...16, unit: "h")
+                    halfHourStepper("Dzienny limit", value: $s.dailyWorkLimitHours, range: 1...16, unit: "h")
                     stepper("Czas do przerwy", value: $s.workBeforeBreakMinutes, range: 5...180, unit: "min")
                     stepper("Okno na przerwę", value: $s.breakGraceMinutes, range: 5...60, unit: "min")
                     stepper("Długość przerwy", value: $s.breakMinutes, range: 1...60, unit: "min")
@@ -96,8 +96,26 @@ struct SettingsView: View {
         HStack {
             Text(title)
             Spacer()
-            NumberField(value: value, range: range, unit: unit)
+            NumberField(
+                value: Binding(
+                    get: { Double(value.wrappedValue) },
+                    set: { value.wrappedValue = Int($0.rounded()) }
+                ),
+                range: Double(range.lowerBound)...Double(range.upperBound),
+                step: 1,
+                unit: unit
+            )
             Stepper("", value: value, in: range)
+                .labelsHidden()
+        }
+    }
+
+    private func halfHourStepper(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, unit: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            NumberField(value: value, range: range, step: 0.5, unit: unit)
+            Stepper("", value: value, in: range, step: 0.5)
                 .labelsHidden()
         }
     }
@@ -109,10 +127,32 @@ struct SettingsView: View {
     }
 }
 
+/// Parsing and formatting shared by the settings fields, kept separate so the
+/// offscreen snapshot harness can exercise it without UI.
+enum NumberValue {
+    static func parse(_ text: String, range: ClosedRange<Double>, step: Double) -> Double? {
+        let trimmed = text
+            .trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: ",", with: ".")
+        guard let typed = Double(trimmed) else { return nil }
+        let clamped = min(range.upperBound, max(range.lowerBound, typed))
+        return (clamped / step).rounded() * step
+    }
+
+    static func format(_ value: Double, step: Double) -> String {
+        if step < 1 {
+            if value == value.rounded() { return String(Int(value)) }
+            return String(format: "%.1f", value).replacingOccurrences(of: ".", with: ",")
+        }
+        return String(Int(value.rounded()))
+    }
+}
+
 /// A number that can be typed directly or stepped, clamped to its range.
 private struct NumberField: View {
-    @Binding var value: Int
-    let range: ClosedRange<Int>
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
     let unit: String
 
     @State private var text = ""
@@ -135,17 +175,20 @@ private struct NumberField: View {
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
         }
-        .onAppear { text = String(value) }
+        .onAppear { text = display(value) }
         .onChange(of: value) { newValue in
-            if !focused { text = String(newValue) }
+            if !focused { text = display(newValue) }
         }
     }
 
     private func commit() {
-        let trimmed = text.trimmingCharacters(in: .whitespaces)
-        if let typed = Int(trimmed) {
-            value = min(range.upperBound, max(range.lowerBound, typed))
+        if let parsed = NumberValue.parse(text, range: range, step: step) {
+            value = parsed
         }
-        text = String(value)
+        text = display(value)
+    }
+
+    private func display(_ value: Double) -> String {
+        NumberValue.format(value, step: step)
     }
 }

@@ -1,0 +1,115 @@
+import SwiftUI
+import AppKit
+
+// Offscreen snapshot harness. It renders the real SwiftUI views into PNGs
+// without opening a window, moving the pointer, or touching the running app's
+// settings: the binary has its own UserDefaults domain.
+
+let outDir = URL(fileURLWithPath: CommandLine.arguments.count > 1
+                 ? CommandLine.arguments[1]
+                 : "build/snapshots")
+try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+
+let defaults = UserDefaults.standard
+defaults.set(false, forKey: "isCollapsed")
+defaults.set(false, forKey: "verticalLayout")
+defaults.set(4.5, forKey: "dailyWorkLimitHours")
+defaults.set(false, forKey: "workStartManual")
+
+let app = NSApplication.shared
+app.setActivationPolicy(.prohibited)
+app.appearance = NSAppearance(named: .darkAqua)
+
+@MainActor
+func save<V: View>(_ name: String, _ view: V, width: CGFloat, height: CGFloat, scale: CGFloat = 2) {
+    let hosting = NSHostingView(rootView: AnyView(view))
+    hosting.frame = NSRect(x: 0, y: 0, width: width, height: height)
+    hosting.layoutSubtreeIfNeeded()
+    hosting.display()
+
+    let rep = NSBitmapImageRep(
+        bitmapDataPlanes: nil,
+        pixelsWide: Int(width * scale),
+        pixelsHigh: Int(height * scale),
+        bitsPerSample: 8,
+        samplesPerPixel: 4,
+        hasAlpha: true,
+        isPlanar: false,
+        colorSpaceName: .deviceRGB,
+        bytesPerRow: 0,
+        bitsPerPixel: 0
+    )!
+    rep.size = NSSize(width: width, height: height)
+    hosting.cacheDisplay(in: hosting.bounds, to: rep)
+
+    guard let data = rep.representation(using: .png, properties: [:]) else {
+        print("FAIL png \(name)")
+        return
+    }
+    let url = outDir.appendingPathComponent("\(name).png")
+    try? data.write(to: url)
+    print("wrote \(url.lastPathComponent) \(rep.pixelsWide)x\(rep.pixelsHigh)")
+}
+
+@MainActor
+func renderSnapshots() {
+    let s = ClockSettings.shared
+    s.dailyWorkLimitHours = 4.5
+    s.workStartManual = false
+
+    let now = Date()
+    s.workStartOverride = now.addingTimeInterval(-12 * 60)
+    save("settings", SettingsView().background(Color(hex: "1E1E1E")), width: 460, height: 760)
+    save("panel-normal", V2PanelView(), width: 392, height: 136)
+    save("orb-normal", NebulaOrbView(), width: 104, height: 104)
+
+    s.workStartOverride = now.addingTimeInterval(-5 * 3600)
+    save("panel-over-limit", V2PanelView(), width: 392, height: 136)
+    save("orb-over-limit", NebulaOrbView(), width: 104, height: 104)
+}
+
+var failures = 0
+func expect(_ name: String, _ got: Double?, _ want: Double?, tolerance: Double = 0.0001) {
+    let ok: Bool
+    switch (got, want) {
+    case let (g?, w?): ok = abs(g - w) <= tolerance
+    case (nil, nil):    ok = true
+    default:            ok = false
+    }
+    if !ok {
+        failures += 1
+        print("FAIL \(name): got \(String(describing: got)) want \(String(describing: want))")
+    } else {
+        print("ok   \(name) = \(String(describing: got))")
+    }
+}
+
+func expectText(_ name: String, _ got: String, _ want: String) {
+    if got != want {
+        failures += 1
+        print("FAIL \(name): got \"\(got)\" want \"\(want)\"")
+    } else {
+        print("ok   \(name) = \"\(got)\"")
+    }
+}
+
+expect("parse 4,5",   NumberValue.parse("4,5", range: 1...16, step: 0.5), 4.5)
+expect("parse 4.5",   NumberValue.parse("4.5", range: 1...16, step: 0.5), 4.5)
+expect("parse 35 clamps to 16", NumberValue.parse("35", range: 1...16, step: 0.5), 16)
+expect("parse 0 clamps to 1",   NumberValue.parse("0", range: 1...16, step: 0.5), 1)
+expect("parse 4,3 rounds to 4,5", NumberValue.parse("4,3", range: 1...16, step: 0.5), 4.5)
+expect("parse junk", NumberValue.parse("abc", range: 1...16, step: 0.5), nil)
+expect("parse empty", NumberValue.parse("  ", range: 1...16, step: 0.5), nil)
+expectText("format 4,5", NumberValue.format(4.5, step: 0.5), "4,5")
+expectText("format 8",     NumberValue.format(8, step: 0.5), "8")
+expectText("format 45 min", NumberValue.format(45, step: 1), "45")
+
+MainActor.assumeIsolated {
+    renderSnapshots()
+}
+
+if failures > 0 {
+    print("\(failures) check(s) failed")
+    exit(1)
+}
+print("all checks passed")

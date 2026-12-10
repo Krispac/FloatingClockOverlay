@@ -13,7 +13,7 @@ INSTALLED_APP = $(INSTALL_DIR)/$(APP_NAME).app
 SIGN_ID  := $(shell security find-identity -p codesigning 2>/dev/null | awk -F'"' '/FloatingClockOverlay Local Signing/{print $$2; exit}')
 SIGN_ID  := $(if $(SIGN_ID),$(SIGN_ID),-)
 
-.PHONY: build run clean open-xcode icons install-local install-release package package-dmg _embed-icon
+.PHONY: build run clean open-xcode icons snapshots install-local install-release package package-dmg _embed-icon
 
 # ── Compile ───────────────────────────────────────────────────────────────────
 build:
@@ -53,6 +53,10 @@ icons:
 	@echo "→ Regenerating icon assets from source PNG…"
 	@swift scripts/create_icon.swift
 	@echo "→ Run 'make build' to pick up the new icons."
+
+# ── Offscreen snapshots + logic checks (no window, no mouse) ─────────────────
+snapshots:
+	@bash scripts/render_snapshots.sh
 
 # ── Install into the user's Applications folder ───────────────────────────────
 # Uses ditto (preserves macOS metadata) then registers with LaunchServices.
