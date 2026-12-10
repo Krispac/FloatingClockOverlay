@@ -56,6 +56,48 @@ func save<V: View>(_ name: String, _ view: V, width: CGFloat, height: CGFloat, s
 }
 
 @MainActor
+func checkMenu() {
+    func menuButton(in view: NSView) -> V2MenuHitButton? {
+        (view as? V2MenuHitButton) ?? view.subviews.lazy.compactMap { menuButton(in: $0) }.first
+    }
+
+    let controller = ClockWindowController(restoresSavedPosition: false)
+    guard let window = controller.window, let content = window.contentView else {
+        fatalError("Missing clock test window")
+    }
+    defer { window.orderOut(nil) }
+    let screenEdge = NSScreen.screens.map(\.frame.minX).min() ?? 0
+    window.setFrameOrigin(NSPoint(x: screenEdge - 2000, y: 0))
+    window.orderFrontRegardless()
+    RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+    precondition(!NSScreen.screens.contains { $0.frame.intersects(window.frame) })
+    content.layoutSubtreeIfNeeded()
+    guard let button = menuButton(in: content) else { fatalError("Missing menu button") }
+    let buttonCenter = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: content.superview)
+    precondition(content.hitTest(buttonCenter) === button, "Menu button does not receive clicks")
+    precondition(button.acceptsFirstMouse(for: nil) && !button.mouseDownCanMoveWindow)
+
+    for attempt in 1...3 {
+        button.performClick(nil)
+        RunLoop.main.run(until: Date().addingTimeInterval(1.1))
+        guard let bar = window.childWindows?.first as? V2BarPanel else {
+            fatalError("Menu failed to open on attempt \(attempt)")
+        }
+        precondition(bar.isVisible && bar.alphaValue == 1 && !bar.hidesOnDeactivate)
+        precondition(!NSScreen.screens.contains { $0.frame.intersects(bar.frame) })
+
+        if attempt == 2 {
+            button.performClick(nil)
+        } else {
+            V2Action.resetTimer.post()
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        precondition(!bar.isVisible && bar.parent == nil)
+    }
+    print("ok   menu opens, stays visible, closes on action or second click, and reopens")
+}
+
+@MainActor
 func renderSnapshots() {
     let s = ClockSettings.shared
     s.dailyWorkLimitHours = 4.5
@@ -124,6 +166,7 @@ expect("overtime at half",  DialProgress.overtime(450, grace: 900), 0.5)
 
 MainActor.assumeIsolated {
     renderSnapshots()
+    checkMenu()
 }
 
 if failures > 0 {

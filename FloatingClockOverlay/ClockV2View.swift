@@ -127,26 +127,6 @@ enum DialProgress {
 final class V2UIState: ObservableObject {
     static let shared = V2UIState()
     @Published var breakHoldProgress: CGFloat = 0
-    @Published private(set) var suppressesBar = false
-    private var openPopovers = Set<String>()
-
-    func setPopover(_ id: String, open: Bool) {
-        if open {
-            openPopovers.insert(id)
-        } else {
-            openPopovers.remove(id)
-        }
-        suppressesBar = !openPopovers.isEmpty
-    }
-
-    /// A popover can be dismissed by the system (window move, display change,
-    /// app deactivation) without the SwiftUI binding reporting it. Without
-    /// this the stale flag keeps the hover bar hidden until relaunch.
-    func clearPopovers() {
-        guard !openPopovers.isEmpty || suppressesBar else { return }
-        openPopovers.removeAll()
-        suppressesBar = false
-    }
 }
 
 final class V2ClockTicker: ObservableObject {
@@ -335,27 +315,40 @@ struct V2PanelView: View {
     }
 }
 
-/// A small, permanent menu trigger in the panel corner. It replaces the old
-/// hover-only bar, which could appear by accident or fail to show at all.
+final class V2MenuHitButton: NSButton {
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    @objc func toggleBar() { V2Action.toggleBar.post() }
+}
+
+private struct V2MenuHitTarget: NSViewRepresentable {
+    func makeNSView(context: Context) -> V2MenuHitButton {
+        let button = V2MenuHitButton()
+        button.isBordered = false
+        button.isTransparent = true
+        button.target = button
+        button.action = #selector(V2MenuHitButton.toggleBar)
+        button.setAccessibilityLabel("Menu")
+        return button
+    }
+
+    func updateNSView(_ button: V2MenuHitButton, context: Context) {}
+}
+
 private struct V2MenuButton: View {
     @State private var hovering = false
 
     var body: some View {
-        Button {
-            V2Action.toggleBar.post()
-        } label: {
-            Image(systemName: "line.3.horizontal")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(V2.Palette.icon.opacity(hovering ? 1.0 : 0.75))
-                .frame(width: 22, height: 22)
-                .background(
-                    Circle().fill(Color.white.opacity(hovering ? 0.12 : 0.06))
-                )
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .help("Menu")
+        Image(systemName: "line.3.horizontal")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(V2.Palette.icon.opacity(hovering ? 1.0 : 0.75))
+            .frame(width: 22, height: 22)
+            .background(Circle().fill(Color.white.opacity(hovering ? 0.12 : 0.06)))
+            .accessibilityHidden(true)
+            .overlay { V2MenuHitTarget() }
+            .onHover { hovering = $0 }
+            .help("Menu")
     }
 }
 
@@ -512,12 +505,6 @@ struct WorkDialView: View {
         .popover(isPresented: $showStartEditor, arrowEdge: .bottom) {
             StartTimeEditorView()
         }
-        .onChange(of: showStartEditor) { open in
-            V2UIState.shared.setPopover("workStart", open: open)
-        }
-        .onDisappear {
-            V2UIState.shared.setPopover("workStart", open: false)
-        }
     }
 }
 
@@ -653,12 +640,6 @@ struct TimerDialView: View {
             ui.breakHoldProgress = 0
             tc.endBreakEarly()
         })
-        .onChange(of: showReset) { open in
-            V2UIState.shared.setPopover("timerReset", open: open)
-        }
-        .onDisappear {
-            V2UIState.shared.setPopover("timerReset", open: false)
-        }
     }
 
     private func primaryAction() {

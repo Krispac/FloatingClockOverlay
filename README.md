@@ -3,8 +3,8 @@
 Always-on-top macOS clock for work hygiene: three dials show **work time**,
 **time to the next break / break countdown**, and the **current time**.
 The v2 interface follows `~/Desktop/Zegar v2/HANDOFF-zegar-v2.md`: Oxanium
-digits, dark sapphire translucent panels, no permanent buttons, and a control
-bar opened from a discreet menu button in the panel corner.
+digits, dark sapphire translucent panels, and a control bar opened from a
+discreet menu button between the timer and clock dials.
 
 The upstream project was created by **Yousa Bin Sadeque** and is distributed
 under the source-available licence in [LICENSE](LICENSE). This fork keeps the
@@ -32,9 +32,8 @@ upstream licence and adds the personal v2 interface and work/break model.
 - The small hamburger button between the timer and clock dials, on the dials'
   bottom line, opens the control bar; clicking an action, the button again, or
   anywhere outside closes it.
-  The bar is placed on the screen edge farther from the clock and stays hidden
-  while the work-start or timer-reset popover is open, so it cannot cover an
-  edit.
+  The bar is attached to the clock window and opens on the side with room
+  for it. Changing Spaces dismisses it.
 - The timer ring grows with the time already spent; the break and grace rings
   behave the same way.
 - Right-clicking the clock opens the same actions as a native context menu.
@@ -172,8 +171,9 @@ licence text ships inside the app bundle.
 `make snapshots` compiles the SwiftUI views into a small offscreen binary,
 renders them to PNGs in `build/snapshots/` (settings, normal panel, over-limit
 panel, orb) and runs checks for the number fields (comma decimals, clamping,
-half-hour rounding). The harness uses its own `UserDefaults` domain: it never
-opens a window, moves the pointer, or changes the running app's settings.
+half-hour rounding). It also exercises the menu button and bar in offscreen
+windows. The harness uses its own `UserDefaults` domain and leaves the pointer
+and installed app's settings alone.
 
 ## Notes
 

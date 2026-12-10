@@ -24,10 +24,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
     private var cancellables = Set<AnyCancellable>()
 
     private var barPanel: V2BarPanel?
-    private var barTimer: Timer?
     private var outsideClickMonitors: [Any] = []
-    private var barShown = false
-    private var barShownSince = Date.distantPast
 
     private var isRestoringPosition = false
     private var ignoreSystemPositionSaves = false
@@ -38,8 +35,6 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
     private var collapsedCenter: CGPoint?
 
     private let restoresSavedPosition: Bool
-    private var barLayoutIsVertical: Bool?
-    private var barIsRightOfClock = true
 
     init(restoresSavedPosition: Bool = true) {
         self.restoresSavedPosition = restoresSavedPosition
@@ -108,13 +103,6 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
             .sink { [weak self] _ in self?.applyLayoutChange() }
             .store(in: &cancellables)
 
-        // The clock ticker also keeps the bar watchdog alive when the app is
-        // in the background and its own timer gets throttled.
-        V2ClockTicker.shared.$now
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.barTick() }
-            .store(in: &cancellables)
-
         s.$isClickThrough
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.applyAppearance() }
@@ -158,8 +146,6 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.s.isClickThrough.toggle() }
             .store(in: &cancellables)
-
-        startBarWatchdog()
     }
 
     private func setupSystemObservers() {
@@ -170,6 +156,10 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
         NotificationCenter.default.addObserver(
             self, selector: #selector(handleAppResignActive),
             name: NSApplication.didResignActiveNotification, object: nil
+        )
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(handleAppResignActive),
+            name: NSWorkspace.activeSpaceDidChangeNotification, object: nil
         )
         guard restoresSavedPosition else { return }
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -304,45 +294,53 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
 
     // MARK: - Click menu bar
 
-    private func startBarWatchdog() {
-        barTimer?.invalidate()
-        barTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-            self?.barTick()
-        }
-        RunLoop.main.add(barTimer!, forMode: .common)
-    }
-
-    /// The bar opens from the panel's menu button and stays open until an
-    /// action or a click outside. The watchdog only hides it when its context
-    /// disappears and brings it back if the window server parked it.
-    private func barTick() {
-        guard barShown else { return }
-        guard !V2UIState.shared.suppressesBar,
-              let window, s.isVisible, !s.isCollapsed, !s.isClickThrough,
-              window.isVisible, window.isOnActiveSpace else {
+    private func toggleBar() {
+        if let barPanel, barPanel.isVisible {
             hideBar()
             return
         }
-        ensureBarIsActuallyVisible()
-    }
+        hideBar()
+        guard let window, window.isVisible, !window.ignoresMouseEvents, !s.isCollapsed else { return }
 
-    private func toggleBar() {
-        if barShown { hideBar() } else { showBar() }
+        let vertical = s.verticalLayout
+        let size = vertical ? V2.Size.barVertical : V2.Size.barHorizontal
+        let visibleFrame = NSScreen.screens.first { $0.frame.intersects(window.frame) }?.visibleFrame
+            ?? window.frame.insetBy(dx: -size.width - 16, dy: -size.height - 16)
+        let origin = V2LayoutMath.barPlacement(
+            windowFrame: window.frame, visibleFrame: visibleFrame, barSize: size, vertical: vertical
+        ).origin
+        let bar = V2BarPanel(
+            contentRect: NSRect(origin: origin, size: size),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        bar.level = window.level
+        bar.hidesOnDeactivate = false
+        bar.isOpaque = false
+        bar.backgroundColor = .clear
+        bar.hasShadow = true
+        bar.contentView = V2HostingView(rootView: V2ControlBarView(vertical: vertical))
+        bar.setFrameOrigin(origin)
+        window.addChildWindow(bar, ordered: .above)
+        bar.orderFrontRegardless()
+        barPanel = bar
+        installOutsideClickMonitors()
     }
 
     private func installOutsideClickMonitors() {
         removeOutsideClickMonitors()
-        let handler: (NSEvent) -> Void = { [weak self] _ in
-            guard let self else { return }
-            let point = NSEvent.mouseLocation
-            if let bar = self.barPanel, bar.frame.contains(point) { return }
-            if let window = self.window, window.frame.contains(point) { return }
-            self.hideBar()
-        }
         if let local = NSEvent.addLocalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown],
-            handler: { event in
-                handler(event)
+            handler: { [weak self] event in
+                guard let self, event.window !== self.barPanel else { return event }
+                if event.window === self.window,
+                   let content = self.window?.contentView,
+                   let superview = content.superview,
+                   content.hitTest(superview.convert(event.locationInWindow, from: nil)) is V2MenuHitButton {
+                    return event
+                }
+                self.hideBar()
                 return event
             }
         ) {
@@ -350,7 +348,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
         }
         if let global = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown],
-            handler: handler
+            handler: { [weak self] _ in self?.hideBar() }
         ) {
             outsideClickMonitors.append(global)
         }
@@ -363,96 +361,12 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
         outsideClickMonitors.removeAll()
     }
 
-    /// A display switch, another Space or an interrupted fade can leave the
-    /// panel "shown" in our state while the window server keeps it invisible.
-    /// Then every hover is a no-op until relaunch.
-    private func ensureBarIsActuallyVisible() {
-        guard Date().timeIntervalSince(barShownSince) >= 0.5 else { return }
-        guard let bar = barPanel else { barShown = false; return }
-        if !bar.isVisible || !bar.isOnActiveSpace || bar.alphaValue < 0.9 {
-            barShown = false
-            showBar()
-        }
-    }
-
-    private func showBar() {
-        guard !barShown else { return }
-        let vertical = s.verticalLayout
-        let size = vertical ? V2.Size.barVertical : V2.Size.barHorizontal
-
-        if barPanel == nil {
-            let panel = V2BarPanel(
-                contentRect: NSRect(origin: .zero, size: size),
-                styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered,
-                defer: false
-            )
-            panel.level = .screenSaver
-            panel.isOpaque = false
-            panel.backgroundColor = .clear
-            panel.hasShadow = true
-            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-            barPanel = panel
-        }
-        guard let bar = barPanel else { return }
-        if barLayoutIsVertical != vertical || bar.contentView == nil {
-            bar.contentView = V2HostingView(rootView: V2ControlBarView(vertical: vertical))
-            barLayoutIsVertical = vertical
-        }
-        // Reasserting the behaviour also pulls a panel back that the window
-        // server parked on another Space.
-        bar.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        if bar.frame.size != size { bar.setContentSize(size) }
-
-        let target = barOrigin(for: size, vertical: vertical)
-        let toward: NSPoint
-        if vertical {
-            toward = NSPoint(x: target.x + (barIsRightOfClock ? -6 : 6), y: target.y)
-        } else {
-            toward = NSPoint(x: target.x, y: target.y + (isBarBelowClock ? 6 : -6))
-        }
-        bar.setFrameOrigin(toward)
-        bar.alphaValue = 0
-        bar.orderFrontRegardless()
-        barShown = true
-        barShownSince = Date()
-        installOutsideClickMonitors()
-
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.18
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            bar.animator().alphaValue = 1
-            bar.animator().setFrameOrigin(target)
-        }
-    }
-
-    private var lastBarWasBelow = true
-    private var isBarBelowClock: Bool { lastBarWasBelow }
-
     private func hideBar() {
         removeOutsideClickMonitors()
-        barShownSince = .distantPast
-        guard let bar = barPanel, barShown else { return }
-        barShown = false
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.16
-            bar.animator().alphaValue = 0
-        } completionHandler: {
-            if !self.barShown { bar.orderOut(nil) }
-        }
-    }
-
-    private func barOrigin(for size: NSSize, vertical: Bool) -> NSPoint {
-        guard let window, let screen = window.screen ?? NSScreen.main else { return .zero }
-        let placement = V2LayoutMath.barPlacement(
-            windowFrame: window.frame,
-            visibleFrame: screen.visibleFrame,
-            barSize: size,
-            vertical: vertical
-        )
-        lastBarWasBelow = placement.below
-        barIsRightOfClock = placement.right
-        return placement.origin
+        guard let bar = barPanel else { return }
+        barPanel = nil
+        bar.parent?.removeChildWindow(bar)
+        bar.orderOut(nil)
     }
 
     // MARK: - Timer state
@@ -694,15 +608,12 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc private func handleAppResignActive(_ notification: Notification) {
-        // Losing focus dismisses our popovers; their bindings may stay stale.
         hideBar()
-        V2UIState.shared.clearPopovers()
     }
 
     private func restoreAfterDisplayChange() {
         guard restoresSavedPosition else { return }
         hideBar()
-        V2UIState.shared.clearPopovers()
         if s.windowScreenID != 0 || !s.windowScreenName.isEmpty {
             beginSavedScreenRestore()
         } else {
@@ -714,7 +625,6 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
 
     func windowDidMove(_ notification: Notification) {
         hideBar()
-        V2UIState.shared.clearPopovers()
         guard NSEvent.pressedMouseButtons != 0 else {
             if !isRestoringPosition { savePosition() }
             return
@@ -726,7 +636,6 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
 
     func windowDidResize(_ notification: Notification) {
         hideBar()
-        V2UIState.shared.clearPopovers()
     }
 }
 
