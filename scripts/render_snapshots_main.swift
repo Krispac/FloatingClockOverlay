@@ -15,6 +15,10 @@ defaults.set(false, forKey: "isCollapsed")
 defaults.set(false, forKey: "verticalLayout")
 defaults.set(4.5, forKey: "dailyWorkLimitHours")
 defaults.set(false, forKey: "workStartManual")
+defaults.set(
+    ["state": "paused", "remaining": 2340.0, "overtime": 0.0],
+    forKey: "timerRestore"
+)
 
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
@@ -59,9 +63,17 @@ func renderSnapshots() {
 
     let now = Date()
     s.workStartOverride = now.addingTimeInterval(-12 * 60)
+    s.verticalLayout = false
     save("settings", SettingsView().background(Color(hex: "1E1E1E")), width: 460, height: 760)
+    save("panel-timer-paused", V2PanelView(), width: 392, height: 136)
+    TimeController.shared.timerReset()
     save("panel-normal", V2PanelView(), width: 392, height: 136)
+    save("menu-bar", V2ControlBarView(vertical: false), width: 336, height: 44)
     save("orb-normal", NebulaOrbView(), width: 104, height: 104)
+
+    s.verticalLayout = true
+    save("panel-vertical", V2PanelView(), width: 108, height: 308)
+    s.verticalLayout = false
 
     s.workStartOverride = now.addingTimeInterval(-5 * 3600)
     save("panel-over-limit", V2PanelView(), width: 392, height: 136)
@@ -103,6 +115,12 @@ expect("parse empty", NumberValue.parse("  ", range: 1...16, step: 0.5), nil)
 expectText("format 4,5", NumberValue.format(4.5, step: 0.5), "4,5")
 expectText("format 8",     NumberValue.format(8, step: 0.5), "8")
 expectText("format 45 min", NumberValue.format(45, step: 1), "45")
+expect("elapsed at start",  DialProgress.elapsed(remaining: 2700, total: 2700), 0)
+expect("elapsed at half",   DialProgress.elapsed(remaining: 1350, total: 2700), 0.5)
+expect("elapsed at end",    DialProgress.elapsed(remaining: 0, total: 2700), 1)
+expect("elapsed clamps",    DialProgress.elapsed(remaining: -10, total: 2700), 1)
+expect("overtime at start", DialProgress.overtime(0, grace: 900), 0)
+expect("overtime at half",  DialProgress.overtime(450, grace: 900), 0.5)
 
 MainActor.assumeIsolated {
     renderSnapshots()

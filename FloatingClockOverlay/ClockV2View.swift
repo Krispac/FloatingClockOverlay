@@ -94,6 +94,7 @@ enum V2 {
 }
 
 enum V2Action: String {
+    case toggleBar
     case resetTimer
     case toggleLayout
     case switchScreen
@@ -109,12 +110,24 @@ extension Notification.Name {
     static let v2Action = Notification.Name("FloatingClock.v2Action")
 }
 
+/// Ring fractions for the timer dial. The work/break arc grows with the time
+/// already spent; only the overtime arc after the timer ends starts at zero.
+enum DialProgress {
+    static func elapsed(remaining: TimeInterval, total: TimeInterval) -> Double {
+        min(1, max(0, 1 - remaining / max(1, total)))
+    }
+
+    static func overtime(_ overtime: TimeInterval, grace: TimeInterval) -> Double {
+        min(1, max(0, overtime / max(1, grace)))
+    }
+}
+
 // The long-press progress lives outside the timer model so the countdown stays
 // untouched when the user just rests a finger on the dial.
 final class V2UIState: ObservableObject {
     static let shared = V2UIState()
     @Published var breakHoldProgress: CGFloat = 0
-    @Published private(set) var suppressesHoverBar = false
+    @Published private(set) var suppressesBar = false
     private var openPopovers = Set<String>()
 
     func setPopover(_ id: String, open: Bool) {
@@ -123,16 +136,16 @@ final class V2UIState: ObservableObject {
         } else {
             openPopovers.remove(id)
         }
-        suppressesHoverBar = !openPopovers.isEmpty
+        suppressesBar = !openPopovers.isEmpty
     }
 
     /// A popover can be dismissed by the system (window move, display change,
     /// app deactivation) without the SwiftUI binding reporting it. Without
     /// this the stale flag keeps the hover bar hidden until relaunch.
     func clearPopovers() {
-        guard !openPopovers.isEmpty || suppressesHoverBar else { return }
+        guard !openPopovers.isEmpty || suppressesBar else { return }
         openPopovers.removeAll()
-        suppressesHoverBar = false
+        suppressesBar = false
     }
 }
 
@@ -278,6 +291,10 @@ struct V2PanelView: View {
             RoundedRectangle(cornerRadius: V2.Size.cornerRadius, style: .continuous)
                 .strokeBorder(V2.Palette.border, lineWidth: 1)
         )
+        .overlay(alignment: .topTrailing) {
+            V2MenuButton()
+                .padding(6)
+        }
         .contextMenu { V2ContextMenuContent() }
     }
 
@@ -299,6 +316,30 @@ struct V2PanelView: View {
             .padding(.horizontal, V2.Size.padHorizontalX)
             .padding(.vertical, V2.Size.padHorizontalY)
         }
+    }
+}
+
+/// A small, permanent menu trigger in the panel corner. It replaces the old
+/// hover-only bar, which could appear by accident or fail to show at all.
+private struct V2MenuButton: View {
+    @State private var hovering = false
+
+    var body: some View {
+        Button {
+            V2Action.toggleBar.post()
+        } label: {
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(V2.Palette.icon.opacity(hovering ? 1.0 : 0.55))
+                .frame(width: 22, height: 22)
+                .background(
+                    Circle().fill(Color.white.opacity(hovering ? 0.10 : 0.04))
+                )
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help("Menu")
     }
 }
 
@@ -489,15 +530,12 @@ struct TimerDialView: View {
     private var progress: Double? {
         if isReady { return nil }
         if isAlert {
-            let total = max(1, Double(s.breakGraceMinutes * 60))
-            return min(1, displayedTime / total)
+            return DialProgress.overtime(displayedTime, grace: Double(s.breakGraceMinutes * 60))
         }
         if isBreak {
-            let total = max(1, Double(s.breakMinutes * 60))
-            return displayedTime / total
+            return DialProgress.elapsed(remaining: displayedTime, total: Double(s.breakMinutes * 60))
         }
-        let total = max(1, Double(s.workBeforeBreakMinutes * 60))
-        return displayedTime / total
+        return DialProgress.elapsed(remaining: displayedTime, total: Double(s.workBeforeBreakMinutes * 60))
     }
 
     private var ringColor: Color {

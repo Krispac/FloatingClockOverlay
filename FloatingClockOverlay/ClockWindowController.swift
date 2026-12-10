@@ -24,9 +24,8 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
     private var cancellables = Set<AnyCancellable>()
 
     private var barPanel: V2BarPanel?
-    private var hoverTimer: Timer?
-    private var hoverShownAt: Date?
-    private var hoverLeftAt: Date?
+    private var barTimer: Timer?
+    private var outsideClickMonitors: [Any] = []
     private var barShown = false
     private var barShownSince = Date.distantPast
 
@@ -109,12 +108,11 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
             .sink { [weak self] _ in self?.applyLayoutChange() }
             .store(in: &cancellables)
 
-        // The 0.1 s hover timer can be throttled or dropped by the system
-        // while the app is in the background. The clock ticker is the one
-        // timer we know keeps running, so it doubles as a hover watchdog.
+        // The clock ticker also keeps the bar watchdog alive when the app is
+        // in the background and its own timer gets throttled.
         V2ClockTicker.shared.$now
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.hoverTick() }
+            .sink { [weak self] _ in self?.barTick() }
             .store(in: &cancellables)
 
         s.$isClickThrough
@@ -161,7 +159,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
             .sink { [weak self] _ in self?.s.isClickThrough.toggle() }
             .store(in: &cancellables)
 
-        startHoverTracking()
+        startBarWatchdog()
     }
 
     private func setupSystemObservers() {
@@ -195,7 +193,14 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
     // MARK: - Actions
 
     private func perform(_ action: V2Action) {
+        if action == .toggleBar {
+            toggleBar()
+            return
+        }
+        hideBar()
         switch action {
+        case .toggleBar:
+            break
         case .resetTimer:
             tc.timerReset()
         case .toggleLayout:
@@ -297,52 +302,65 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
         if passThrough { hideBar() }
     }
 
-    // MARK: - Hover bar
+    // MARK: - Click menu bar
 
-    private func startHoverTracking() {
-        hoverTimer?.invalidate()
-        hoverTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            self?.hoverTick()
+    private func startBarWatchdog() {
+        barTimer?.invalidate()
+        barTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            self?.barTick()
         }
-        RunLoop.main.add(hoverTimer!, forMode: .common)
+        RunLoop.main.add(barTimer!, forMode: .common)
     }
 
-    private func hoverTick() {
-        guard !V2UIState.shared.suppressesHoverBar,
+    /// The bar opens from the panel's menu button and stays open until an
+    /// action or a click outside. The watchdog only hides it when its context
+    /// disappears and brings it back if the window server parked it.
+    private func barTick() {
+        guard barShown else { return }
+        guard !V2UIState.shared.suppressesBar,
               let window, s.isVisible, !s.isCollapsed, !s.isClickThrough,
-              window.isVisible, NSEvent.pressedMouseButtons == 0 else {
+              window.isVisible, window.isOnActiveSpace else {
             hideBar()
-            hoverShownAt = nil
-            hoverLeftAt = nil
             return
         }
+        ensureBarIsActuallyVisible()
+    }
 
-        let mouse = NSEvent.mouseLocation
-        var zone = window.frame
-        if barShown, let bar = barPanel {
-            zone = zone.union(bar.frame)
-        }
-        zone = zone.insetBy(dx: -V2.Size.barGap, dy: -V2.Size.barGap)
+    private func toggleBar() {
+        if barShown { hideBar() } else { showBar() }
+    }
 
-        if zone.contains(mouse) {
-            hoverLeftAt = nil
-            if barShown {
-                ensureBarIsActuallyVisible()
-            } else {
-                if hoverShownAt == nil { hoverShownAt = Date() }
-                if let start = hoverShownAt, Date().timeIntervalSince(start) >= 0.4 {
-                    showBar()
-                }
-            }
-        } else {
-            hoverShownAt = nil
-            if barShown {
-                if hoverLeftAt == nil { hoverLeftAt = Date() }
-                if let left = hoverLeftAt, Date().timeIntervalSince(left) >= 0.8 {
-                    hideBar()
-                }
-            }
+    private func installOutsideClickMonitors() {
+        removeOutsideClickMonitors()
+        let handler: (NSEvent) -> Void = { [weak self] _ in
+            guard let self else { return }
+            let point = NSEvent.mouseLocation
+            if let bar = self.barPanel, bar.frame.contains(point) { return }
+            if let window = self.window, window.frame.contains(point) { return }
+            self.hideBar()
         }
+        if let local = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown],
+            handler: { event in
+                handler(event)
+                return event
+            }
+        ) {
+            outsideClickMonitors.append(local)
+        }
+        if let global = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown],
+            handler: handler
+        ) {
+            outsideClickMonitors.append(global)
+        }
+    }
+
+    private func removeOutsideClickMonitors() {
+        for monitor in outsideClickMonitors {
+            NSEvent.removeMonitor(monitor)
+        }
+        outsideClickMonitors.removeAll()
     }
 
     /// A display switch, another Space or an interrupted fade can leave the
@@ -398,6 +416,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
         bar.orderFrontRegardless()
         barShown = true
         barShownSince = Date()
+        installOutsideClickMonitors()
 
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.18
@@ -411,6 +430,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
     private var isBarBelowClock: Bool { lastBarWasBelow }
 
     private func hideBar() {
+        removeOutsideClickMonitors()
         barShownSince = .distantPast
         guard let bar = barPanel, barShown else { return }
         barShown = false
@@ -675,6 +695,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func handleAppResignActive(_ notification: Notification) {
         // Losing focus dismisses our popovers; their bindings may stay stale.
+        hideBar()
         V2UIState.shared.clearPopovers()
     }
 

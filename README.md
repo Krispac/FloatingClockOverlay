@@ -4,7 +4,7 @@ Always-on-top macOS clock for work hygiene: three dials show **work time**,
 **time to the next break / break countdown**, and the **current time**.
 The v2 interface follows `~/Desktop/Zegar v2/HANDOFF-zegar-v2.md`: Oxanium
 digits, dark sapphire translucent panels, no permanent buttons, and a control
-bar that appears on hover.
+bar opened from a discreet menu button in the panel corner.
 
 The upstream project was created by **Yousa Bin Sadeque** and is distributed
 under the source-available licence in [LICENSE](LICENSE). This fork keeps the
@@ -29,10 +29,13 @@ upstream licence and adds the personal v2 interface and work/break model.
   Start the work timer manually when ready.
 - A long press on the break dial for one second ends the break early.
 - Clock dial: current `HH:mm`.
-- A separate control bar appears after ~0.4 s of hover, disappears ~0.8 s
-  after leaving, and is placed on the screen edge farther from the clock.
-- The hover bar stays hidden while the work-start or timer-reset popover is
-  open, so it cannot cover an edit.
+- The small hamburger button in the panel's top-right corner opens the control
+  bar; clicking an action, the button again, or anywhere outside closes it.
+  The bar is placed on the screen edge farther from the clock and stays hidden
+  while the work-start or timer-reset popover is open, so it cannot cover an
+  edit.
+- The timer ring grows with the time already spent; the break and grace rings
+  behave the same way.
 - Right-clicking the clock opens the same actions as a native context menu.
 - A collapsed clock becomes a softly asymmetric nebula orb with a stable,
   gently morphing outline and slowly flowing light. Click the orb to expand;
@@ -50,7 +53,8 @@ upstream licence and adds the personal v2 interface and work/break model.
 
 ## Controls
 
-The bar contains, from left / top:
+Open the bar with the small hamburger button in the panel's top-right corner.
+It contains, from left / top:
 
 | Icon | Action |
 |---|---|
@@ -148,7 +152,7 @@ After deployment, remove temporary builds and test copies.
 ```
 FloatingClockOverlay/
 ├── AppDelegate.swift              status bar, ⌥⌘P hotkey, app lifecycle
-├── ClockWindowController.swift    window, hover bar, positions, sleep/wake
+├── ClockWindowController.swift    window, click menu bar, positions, sleep/wake
 ├── ClockV2View.swift              v2 panel, dials, orb, control bar
 ├── V2LayoutMath.swift             edge-aware bar placement
 ├── ClockSettings.swift            v2 settings and work-start model
