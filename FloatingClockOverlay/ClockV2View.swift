@@ -78,6 +78,10 @@ enum V2 {
         /// Same red as the finished orb, reused for the daily-limit warning.
         static let overLimitGlow = Color(red: 239/255, green: 77/255, blue: 104/255)
         static let overLimitCore = Color(red: 255/255, green: 170/255, blue: 182/255)
+        static let overLimitText = adaptive(
+            light: NSColor(srgbRed: 0.26, green: 0.06, blue: 0.12, alpha: 1),
+            dark: NSColor(srgbRed: 1, green: 0.80, blue: 0.84, alpha: 1)
+        )
 
         private static func adaptive(light: NSColor, dark: NSColor) -> Color {
             Color(nsColor: NSColor(name: nil) { appearance in
@@ -472,18 +476,14 @@ struct WorkDialView: View {
                     Text(String(format: "%d:%02d", hours, mins))
                         .font(V2.digits(digitSize))
                         .tracking(V2.tracking(digitSize))
-                        .foregroundStyle(overLimit ? V2.Palette.alertText : V2.Palette.digits)
+                        .foregroundStyle(overLimit ? V2.Palette.overLimitText : V2.Palette.digits)
                     Text("h")
                         .font(.system(size: labelSize, weight: .regular))
-                        .foregroundStyle(overLimit ? V2.Palette.alertText : V2.Palette.dialLabel)
+                        .foregroundStyle(overLimit ? V2.Palette.overLimitText : V2.Palette.dialLabel)
                         .padding(.top, vertical ? 1 : 2)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .shadow(
-                    color: overLimit ? V2.Palette.overLimitGlow.opacity(0.5) : .clear,
-                    radius: 6
-                )
 
                 Text(s.workStartClockString(now: now))
                     .font(.system(size: labelSize, weight: .regular))

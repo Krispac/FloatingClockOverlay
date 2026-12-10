@@ -120,6 +120,9 @@ func renderSnapshots() {
     s.workStartOverride = now.addingTimeInterval(-5 * 3600)
     save("panel-over-limit", V2PanelView(), width: 392, height: 136)
     save("orb-over-limit", NebulaOrbView(), width: 104, height: 104)
+    app.appearance = NSAppearance(named: .aqua)
+    save("panel-over-limit-light", V2PanelView().background(.white), width: 392, height: 136)
+    app.appearance = NSAppearance(named: .darkAqua)
 }
 
 var failures = 0
