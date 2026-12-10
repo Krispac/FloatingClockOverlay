@@ -29,8 +29,9 @@ upstream licence and adds the personal v2 interface and work/break model.
   Start the work timer manually when ready.
 - A long press on the break dial for one second ends the break early.
 - Clock dial: current `HH:mm`.
-- The small hamburger button in the panel's top-right corner opens the control
-  bar; clicking an action, the button again, or anywhere outside closes it.
+- The small hamburger button between the timer and clock dials, on the dials'
+  bottom line, opens the control bar; clicking an action, the button again, or
+  anywhere outside closes it.
   The bar is placed on the screen edge farther from the clock and stays hidden
   while the work-start or timer-reset popover is open, so it cannot cover an
   edit.
@@ -53,8 +54,8 @@ upstream licence and adds the personal v2 interface and work/break model.
 
 ## Controls
 
-Open the bar with the small hamburger button in the panel's top-right corner.
-It contains, from left / top:
+Open the bar with the small hamburger button in the valley between the timer
+and clock dials. It contains, from left / top:
 
 | Icon | Action |
 |---|---|

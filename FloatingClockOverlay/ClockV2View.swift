@@ -291,11 +291,27 @@ struct V2PanelView: View {
             RoundedRectangle(cornerRadius: V2.Size.cornerRadius, style: .continuous)
                 .strokeBorder(V2.Palette.border, lineWidth: 1)
         )
-        .overlay(alignment: .topTrailing) {
+        .overlay {
             V2MenuButton()
-                .padding(6)
+                .position(menuButtonPosition(vertical: vertical, dial: dial))
         }
         .contextMenu { V2ContextMenuContent() }
+    }
+
+    /// Sits in the valley between the timer and clock dials, on the dials'
+    /// bottom line (horizontal) or their right edge (vertical).
+    private func menuButtonPosition(vertical: Bool, dial: CGFloat) -> CGPoint {
+        let radius: CGFloat = 11
+        if vertical {
+            let y = V2.Size.padVertical + dial / 2
+                + (dial + V2.Size.gapVertical) * 1.5
+            let x = V2.Size.padVertical + dial - radius
+            return CGPoint(x: x, y: y)
+        }
+        let x = V2.Size.padHorizontalX + dial / 2
+            + (dial + V2.Size.gapHorizontal) * 1.5
+        let y = V2.Size.padHorizontalY + dial - radius
+        return CGPoint(x: x, y: y)
     }
 
     @ViewBuilder
