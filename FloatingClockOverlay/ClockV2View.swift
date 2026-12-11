@@ -603,6 +603,12 @@ struct TimerDialView: View {
                 if isAlert {
                     Circle().fill(V2.Palette.alertFill)
                 }
+                if isBreak {
+                    Circle().fill(
+                        (s.breakColorIsGreen ? V2.Palette.breakGreen : V2.Palette.breakYellow)
+                            .opacity(0.24)
+                    )
+                }
                 VStack(spacing: 1) {
                     Text(V2Format.mmss(displayedTime))
                         .font(V2.digits(digitSize))

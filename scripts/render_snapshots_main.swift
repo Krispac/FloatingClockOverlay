@@ -112,6 +112,11 @@ func renderSnapshots() {
     save("panel-normal", V2PanelView(), width: 392, height: 136)
     save("menu-bar", V2ControlBarView(vertical: false), width: 336, height: 44)
     save("orb-normal", NebulaOrbView(), width: 104, height: 104)
+    TimeController.shared.breakStartNow()
+    save("panel-break-start", V2PanelView(), width: 392, height: 136)
+    TimeController.shared.breakPause()
+    save("panel-break-paused", V2PanelView(), width: 392, height: 136)
+    TimeController.shared.timerReset()
 
     s.verticalLayout = true
     save("panel-vertical", V2PanelView(), width: 108, height: 308)
