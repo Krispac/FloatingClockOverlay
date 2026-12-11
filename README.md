@@ -34,8 +34,8 @@ upstream licence and adds the personal v2 interface and work/break model.
   anywhere outside closes it.
   The bar is attached to the clock window and opens on the side with room
   for it. Changing Spaces dismisses it.
-- The timer ring grows with the time already spent; the break and grace rings
-  behave the same way.
+- The work timer ring grows with time spent; the break ring shrinks as the
+  break counts down. The grace ring grows with time spent.
 - Right-clicking the clock opens the same actions as a native context menu.
 - A collapsed clock becomes a softly asymmetric nebula orb with a stable,
   gently morphing outline and slowly flowing light. Click the orb to expand;

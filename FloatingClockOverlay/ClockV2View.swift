@@ -536,7 +536,7 @@ struct TimerDialView: View {
             return DialProgress.overtime(displayedTime, grace: Double(s.breakGraceMinutes * 60))
         }
         if isBreak {
-            return DialProgress.elapsed(remaining: displayedTime, total: Double(s.breakMinutes * 60))
+            return min(1, max(0, displayedTime / max(1, Double(s.breakMinutes * 60))))
         }
         return DialProgress.elapsed(remaining: displayedTime, total: Double(s.workBeforeBreakMinutes * 60))
     }
@@ -602,12 +602,6 @@ struct TimerDialView: View {
             ZStack {
                 if isAlert {
                     Circle().fill(V2.Palette.alertFill)
-                }
-                if isBreak {
-                    Circle().fill(
-                        (s.breakColorIsGreen ? V2.Palette.breakGreen : V2.Palette.breakYellow)
-                            .opacity(0.24)
-                    )
                 }
                 VStack(spacing: 1) {
                     Text(V2Format.mmss(displayedTime))
