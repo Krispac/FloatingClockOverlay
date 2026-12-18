@@ -175,6 +175,26 @@ expect("overtime at half",  DialProgress.overtime(450, grace: 900), 0.5)
 MainActor.assumeIsolated {
     renderSnapshots()
     checkMenu()
+    let timer = TimeController.shared
+    timer.updateLidState(false)
+    timer.timerReset()
+    timer.timerStart()
+    timer.updateLidState(true)
+    precondition(timer.timerState == .paused && timer.timerRemaining > 0)
+    let pausedWork = timer.timerRemaining
+    timer.updateLidState(true)
+    precondition(timer.timerRemaining == pausedWork)
+    timer.timerStart()
+    timer.updateLidState(true)
+    precondition(timer.timerState == .running)
+    timer.updateLidState(false)
+    timer.breakStartNow()
+    timer.updateLidState(true)
+    precondition(timer.timerState == .breakPaused && timer.timerRemaining > 0)
+    timer.updateLidState(false)
+    precondition(timer.timerState == .breakPaused)
+    timer.timerReset()
+    print("ok   lid closure pauses work and break; reopening preserves pause")
 }
 
 if failures > 0 {

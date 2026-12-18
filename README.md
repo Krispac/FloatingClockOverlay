@@ -28,6 +28,8 @@ upstream licence and adds the personal v2 interface and work/break model.
   mode and starts a fresh break right away, from work or from an ongoing break.
   Start the work timer manually when ready.
 - A long press on the break dial for one second ends the break early.
+- Closing the MacBook lid pauses an active work or break timer. Resume it
+  manually after opening the lid.
 - Clock dial: current `HH:mm`.
 - The small hamburger button between the timer and clock dials, on the dials'
   bottom line, opens the control bar; clicking an action, the button again, or

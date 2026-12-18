@@ -2,6 +2,7 @@ import Foundation
 import Combine
 import UserNotifications
 import AppKit
+import IOKit
 
 enum TimerRunState   { case idle, running, paused, finished, breakRunning, breakPaused }
 
@@ -26,12 +27,26 @@ final class TimeController: ObservableObject {
     // MARK: - Tick
     private var tickSink: AnyCancellable?
     private var soundSettingSink: AnyCancellable?
+    private var lidMonitor: Timer?
+    private var lidWasClosed = false
+    private var sleepObserver: NSObjectProtocol?
 
     private init() {
         let d = settingsDuration
         timerRemaining       = d
         timerPausedRemaining = d
         restoreTimerIfNeeded()
+
+        lidWasClosed = Self.isLidClosed()
+        lidMonitor = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            self?.checkLid()
+        }
+        RunLoop.main.add(lidMonitor!, forMode: .common)
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.checkLid()
+        }
 
         tickSink = Timer.publish(every: 0.1, on: .main, in: .common)
             .autoconnect()
@@ -48,6 +63,28 @@ final class TimeController: ObservableObject {
         if ProcessInfo.processInfo.environment["FCO_HEADLESS_RENDER"] != "1" {
             requestNotificationPermission()
         }
+    }
+
+    private static func isLidClosed() -> Bool {
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+        guard service != 0 else { return false }
+        defer { IOObjectRelease(service) }
+        return (IORegistryEntryCreateCFProperty(service, "AppleClamshellState" as CFString, kCFAllocatorDefault, 0)?
+            .takeRetainedValue() as? Bool) ?? false
+    }
+
+    func updateLidState(_ closed: Bool) {
+        defer { lidWasClosed = closed }
+        guard closed && !lidWasClosed else { return }
+        if timerState == .running {
+            timerPause()
+        } else if timerState == .breakRunning {
+            breakPause()
+        }
+    }
+
+    private func checkLid() {
+        updateLidState(Self.isLidClosed())
     }
 
     /// One-shot handoff used when the app is replaced while a timer is active.
@@ -159,6 +196,7 @@ final class TimeController: ObservableObject {
     func timerPause() {
         guard timerState == .running, let end = timerEndDate else { return }
         timerPausedRemaining = max(0, end.timeIntervalSinceNow)
+        timerRemaining       = timerPausedRemaining
         timerEndDate         = nil
         timerState           = .paused
     }
