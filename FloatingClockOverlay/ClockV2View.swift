@@ -117,6 +117,10 @@ extension Notification.Name {
 /// Ring fractions for the timer dial. The work/break arc grows with the time
 /// already spent; only the overtime arc after the timer ends starts at zero.
 enum DialProgress {
+    static func remaining(_ remaining: TimeInterval, total: TimeInterval) -> Double {
+        min(1, max(0, remaining / max(1, total)))
+    }
+
     static func elapsed(remaining: TimeInterval, total: TimeInterval) -> Double {
         min(1, max(0, 1 - remaining / max(1, total)))
     }
@@ -580,9 +584,9 @@ struct TimerDialView: View {
             return DialProgress.overtime(displayedTime, grace: Double(s.breakGraceMinutes * 60))
         }
         if isBreak {
-            return min(1, max(0, displayedTime / max(1, Double(s.breakMinutes * 60))))
+            return DialProgress.remaining(displayedTime, total: tc.timerTotal)
         }
-        return DialProgress.elapsed(remaining: displayedTime, total: Double(s.workBeforeBreakMinutes * 60))
+        return DialProgress.elapsed(remaining: displayedTime, total: tc.timerTotal)
     }
 
     private var ringColor: Color {

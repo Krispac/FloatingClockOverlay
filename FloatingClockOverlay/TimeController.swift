@@ -25,6 +25,9 @@ final class TimeController: ObservableObject {
     // MARK: - Timer
     @Published private(set) var timerState:     TimerRunState = .idle
     @Published private(set) var timerRemaining: TimeInterval  = 0
+    // Duration captured when the current countdown starts; settings may change
+    // while it is running or paused.
+    @Published private(set) var timerTotal: TimeInterval = 0
     // How long ago the countdown hit zero, so the user sees how late the break is.
     @Published private(set) var timerOvertime:  TimeInterval  = 0
 
@@ -46,6 +49,7 @@ final class TimeController: ObservableObject {
     private init() {
         let d = settingsDuration
         timerRemaining       = d
+        timerTotal           = d
         timerPausedRemaining = d
         restoreTimerIfNeeded()
 
@@ -71,6 +75,7 @@ final class TimeController: ObservableObject {
                 guard let self, self.timerState == .idle else { return }
                 let duration = TimeInterval(max(1, minutes) * 60)
                 self.timerPausedRemaining = duration
+                self.timerTotal = duration
                 self.timerRemaining = duration
             }
 
@@ -124,11 +129,13 @@ final class TimeController: ObservableObject {
         overdueGongPlayed = false
         switch state {
         case "running":
+            timerTotal = max(settingsDuration, remaining)
             timerPausedRemaining = remaining
             timerRemaining = remaining
             timerEndDate = Date().addingTimeInterval(remaining)
             timerState = .running
         case "paused":
+            timerTotal = max(settingsDuration, remaining)
             timerPausedRemaining = remaining
             timerRemaining = remaining
             timerState = .paused
@@ -138,11 +145,13 @@ final class TimeController: ObservableObject {
             timerOvertime = overtime
             timerState = .finished
         case "breakRunning":
+            timerTotal = max(breakDuration, remaining)
             breakPausedRemaining = remaining
             timerRemaining = remaining
             breakEndDate = Date().addingTimeInterval(remaining)
             timerState = .breakRunning
         case "breakPaused":
+            timerTotal = max(breakDuration, remaining)
             breakPausedRemaining = remaining
             timerRemaining = remaining
             timerState = .breakPaused
@@ -208,6 +217,7 @@ final class TimeController: ObservableObject {
             // Read the fields at the moment of starting, not a value cached
             // before the last edit was committed by the text field.
             timerPausedRemaining = settingsDuration
+            timerTotal           = timerPausedRemaining
             timerRemaining       = timerPausedRemaining
         }
         guard timerPausedRemaining > 0 else { return }
@@ -231,6 +241,7 @@ final class TimeController: ObservableObject {
         breakPausedRemaining = 0
         overdueGongPlayed    = false
         let d                = settingsDuration
+        timerTotal           = d
         timerPausedRemaining = d
         timerRemaining       = d
         timerState           = .idle
@@ -267,6 +278,7 @@ final class TimeController: ObservableObject {
         timerFinishedAt      = nil
         timerOvertime        = 0
         breakPausedRemaining = duration
+        timerTotal           = duration
         timerRemaining       = duration
         breakEndDate         = Date().addingTimeInterval(duration)
         timerState           = .breakRunning
@@ -305,6 +317,7 @@ final class TimeController: ObservableObject {
         timerOvertime        = 0
         timerPausedRemaining = 0
         breakPausedRemaining = duration
+        timerTotal           = duration
         timerRemaining       = duration
         breakEndDate         = Date().addingTimeInterval(duration)
         timerState           = .breakRunning
@@ -315,6 +328,7 @@ final class TimeController: ObservableObject {
         breakPausedRemaining = 0
         overdueGongPlayed    = false
         let d                = settingsDuration
+        timerTotal           = d
         timerPausedRemaining = d
         timerRemaining       = d
         timerState           = .idle

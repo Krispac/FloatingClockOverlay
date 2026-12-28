@@ -120,8 +120,11 @@ func checkMenu() {
         return view.subviews.lazy.compactMap { collapseButton(in: $0) }.first
     }
     guard let collapse = collapseButton(in: content) else { fatalError("Missing collapse button") }
+    // Collapse clamps the frame to a display; keep the probe hidden first.
+    window.orderOut(nil)
     collapse.performClick(nil)
     RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+    precondition(!window.isVisible, "Collapsed probe became visible")
     precondition(ClockSettings.shared.isCollapsed)
     ClockSettings.shared.isCollapsed = false
     print("ok   collapse button switches to orb")
@@ -203,6 +206,12 @@ expect("overtime at start", DialProgress.overtime(0, grace: 900), 0)
 expect("overtime at half",  DialProgress.overtime(450, grace: 900), 0.5)
 
 MainActor.assumeIsolated {
+    let screens = [CGRect(x: 0, y: 0, width: 1000, height: 800),
+                   CGRect(x: 1000, y: 0, width: 1000, height: 800)]
+    precondition(V2LayoutMath.screenIndex(windowFrame: CGRect(x: 990, y: 100, width: 392, height: 136), screenFrames: screens) == 1)
+    precondition(V2LayoutMath.screenIndex(windowFrame: CGRect(x: 610, y: 100, width: 392, height: 136), screenFrames: screens) == 0)
+    precondition(V2LayoutMath.screenIndex(windowFrame: CGRect(x: -2000, y: 0, width: 392, height: 136), screenFrames: screens) == nil)
+    print("ok   straddling clock selects the display containing its center")
     let suite = "FCOMigrationProbe.\(UUID().uuidString)"
     let migrationDefaults = UserDefaults(suiteName: suite)!
     defer { migrationDefaults.removePersistentDomain(forName: suite) }
@@ -274,6 +283,42 @@ MainActor.assumeIsolated {
     timer.endBreakEarly()
     precondition(timer.timerState == .idle && timer.timerRemaining == 2100)
     print("ok   work duration updates immediately only while idle")
+
+    let oldWork = settings.workBeforeBreakMinutes
+    let oldBreak = settings.breakMinutes
+    defer {
+        settings.workBeforeBreakMinutes = oldWork
+        settings.breakMinutes = oldBreak
+        timer.timerReset()
+    }
+    settings.workBeforeBreakMinutes = 40
+    timer.timerStart()
+    settings.workBeforeBreakMinutes = 50
+    precondition(timer.timerState == .running && timer.timerTotal == 2400)
+    timer.timerPause()
+    let workRemaining = timer.timerRemaining
+    settings.workBeforeBreakMinutes = 80
+    precondition(timer.timerTotal == 2400 && timer.timerRemaining == workRemaining)
+    precondition(abs(DialProgress.elapsed(remaining: workRemaining, total: timer.timerTotal) - (1 - workRemaining / 2400)) < 0.0001)
+    timer.timerStart()
+    precondition(timer.timerTotal == 2400)
+    settings.breakMinutes = 10
+    timer.breakStartNow()
+    settings.breakMinutes = 15
+    precondition(timer.timerState == .breakRunning && timer.timerTotal == 600)
+    timer.breakPause()
+    let breakRemaining = timer.timerRemaining
+    settings.breakMinutes = 20
+    precondition(timer.timerTotal == 600 && timer.timerRemaining == breakRemaining)
+    precondition(abs(DialProgress.remaining(breakRemaining, total: timer.timerTotal) - breakRemaining / 600) < 0.0001)
+    timer.breakResume()
+    precondition(timer.timerTotal == 600)
+    timer.timerReset()
+    precondition(timer.timerTotal == 4800)
+    timer.breakStartNow()
+    precondition(timer.timerTotal == 1200)
+    timer.timerReset()
+    print("ok   active and paused rings retain their starting duration; new timers use new settings")
 }
 
 if failures > 0 {

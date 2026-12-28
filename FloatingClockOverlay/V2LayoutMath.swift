@@ -7,6 +7,24 @@ struct V2BarPlacement {
 }
 
 enum V2LayoutMath {
+    /// Prefer the display containing the clock's center when it spans displays.
+    static func screenIndex(windowFrame: CGRect, screenFrames: [CGRect]) -> Int? {
+        let center = CGPoint(x: windowFrame.midX, y: windowFrame.midY)
+        if let index = screenFrames.firstIndex(where: { $0.contains(center) }) { return index }
+        var bestIndex: Int?
+        var bestArea: CGFloat = 0
+        for (index, frame) in screenFrames.enumerated() {
+            let overlap = frame.intersection(windowFrame)
+            guard !overlap.isNull else { continue }
+            let area = overlap.width * overlap.height
+            if area > bestArea {
+                bestIndex = index
+                bestArea = area
+            }
+        }
+        return bestIndex
+    }
+
     /// Places the detached control bar on the side farther from the screen
     /// edge, then clamps it to the visible frame. The same rule covers all four
     /// corners and every display.

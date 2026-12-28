@@ -304,7 +304,9 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
 
         let vertical = s.verticalLayout
         let size = vertical ? V2.Size.barVertical : V2.Size.barHorizontal
-        let visibleFrame = NSScreen.screens.first { $0.frame.intersects(window.frame) }?.visibleFrame
+        let screens = NSScreen.screens
+        let screenIndex = V2LayoutMath.screenIndex(windowFrame: window.frame, screenFrames: screens.map(\.frame))
+        let visibleFrame = screenIndex.map { screens[$0].visibleFrame }
             ?? window.frame.insetBy(dx: -size.width - 16, dy: -size.height - 16)
         let origin = V2LayoutMath.barPlacement(
             windowFrame: window.frame, visibleFrame: visibleFrame, barSize: size, vertical: vertical
