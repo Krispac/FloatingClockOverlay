@@ -58,7 +58,8 @@ func save<V: View>(_ name: String, _ view: V, width: CGFloat, height: CGFloat, s
 @MainActor
 func checkMenu() {
     func menuButton(in view: NSView) -> V2MenuHitButton? {
-        (view as? V2MenuHitButton) ?? view.subviews.lazy.compactMap { menuButton(in: $0) }.first
+        if let button = view as? V2MenuHitButton, button.menuAction == .toggleBar { return button }
+        return view.subviews.lazy.compactMap { menuButton(in: $0) }.first
     }
 
     let controller = ClockWindowController(restoresSavedPosition: false)
@@ -95,6 +96,35 @@ func checkMenu() {
         precondition(!bar.isVisible && bar.parent == nil)
     }
     print("ok   menu opens, stays visible, closes on action or second click, and reopens")
+
+    let start = NSPoint(x: 8, y: 68)
+    let target = NSPoint(x: 38, y: 78)
+    guard let drag = content.hitTest(start) as? V2PanelDragView else {
+        fatalError("Panel background does not receive drag")
+    }
+    let original = window.frame.origin
+    func mouseEvent(_ type: NSEvent.EventType, _ location: NSPoint) -> NSEvent {
+        NSEvent.mouseEvent(with: type, location: location, modifierFlags: [], timestamp: 0,
+                           windowNumber: window.windowNumber, context: nil,
+                           eventNumber: 1, clickCount: 1, pressure: 1)!
+    }
+    drag.mouseDown(with: mouseEvent(.leftMouseDown, start))
+    drag.mouseDragged(with: mouseEvent(.leftMouseDragged, target))
+    drag.mouseUp(with: mouseEvent(.leftMouseUp, target))
+    precondition(abs(window.frame.origin.x - original.x - 30) < 1)
+    precondition(abs(window.frame.origin.y - original.y - 10) < 1)
+    print("ok   expanded panel moves when its background is dragged")
+
+    func collapseButton(in view: NSView) -> V2MenuHitButton? {
+        if let button = view as? V2MenuHitButton, button.menuAction == .collapse { return button }
+        return view.subviews.lazy.compactMap { collapseButton(in: $0) }.first
+    }
+    guard let collapse = collapseButton(in: content) else { fatalError("Missing collapse button") }
+    collapse.performClick(nil)
+    RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+    precondition(ClockSettings.shared.isCollapsed)
+    ClockSettings.shared.isCollapsed = false
+    print("ok   collapse button switches to orb")
 }
 
 @MainActor

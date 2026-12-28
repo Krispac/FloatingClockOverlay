@@ -64,7 +64,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
         window.backgroundColor = .clear
         window.hasShadow = !s.isCollapsed
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        window.isMovableByWindowBackground = !s.isCollapsed
+        window.isMovableByWindowBackground = false
         window.ignoresMouseEvents = false
         window.alphaValue = 1
         window.titleVisibility = .hidden
@@ -266,7 +266,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
     private func applyCollapsed(_ collapsed: Bool) {
         guard let window else { return }
         hideBar()
-        window.isMovableByWindowBackground = !collapsed
+        window.isMovableByWindowBackground = false
         let current = CGPoint(x: window.frame.midX, y: window.frame.midY)
         let center = collapsed ? (expandedCenter ?? current) : (collapsedCenter ?? current)
         resize(around: center)
@@ -281,7 +281,7 @@ final class ClockWindowController: NSWindowController, NSWindowDelegate {
         guard let window else { return }
         let interactionRequired = tc.timerState == .finished || tc.isOnBreak
         let passThrough = s.isClickThrough && !interactionRequired && !s.isCollapsed
-        window.isMovableByWindowBackground = !s.isCollapsed
+        window.isMovableByWindowBackground = false
         window.hasShadow = !s.isCollapsed
         window.ignoresMouseEvents = passThrough
         if s.isCollapsed {

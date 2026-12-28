@@ -255,6 +255,39 @@ private struct V2OrbInteractionLayer: NSViewRepresentable {
     func updateNSView(_ nsView: V2OrbHitView, context: Context) {}
 }
 
+final class V2PanelDragView: NSView {
+    private var startOrigin: NSPoint?
+    private var startMouse: NSPoint?
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let window else { return }
+        startOrigin = window.frame.origin
+        startMouse = window.convertPoint(toScreen: event.locationInWindow)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let window, let startOrigin, let startMouse else { return }
+        let current = window.convertPoint(toScreen: event.locationInWindow)
+        let dx = current.x - startMouse.x
+        let dy = current.y - startMouse.y
+        guard dx * dx + dy * dy >= 9 else { return }
+        window.setFrameOrigin(NSPoint(x: startOrigin.x + dx, y: startOrigin.y + dy))
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        startOrigin = nil
+        startMouse = nil
+    }
+}
+
+private struct V2PanelDragLayer: NSViewRepresentable {
+    func makeNSView(context: Context) -> V2PanelDragView { V2PanelDragView() }
+    func updateNSView(_ view: V2PanelDragView, context: Context) {}
+}
+
 // MARK: - Panel
 
 struct V2PanelView: View {
@@ -266,8 +299,9 @@ struct V2PanelView: View {
         let dial = vertical ? V2.Size.dialVertical : V2.Size.dialHorizontal
 
         ZStack {
-            V2Material(material: .underWindowBackground)
-            V2.Palette.panelGradient
+            V2Material(material: .underWindowBackground).allowsHitTesting(false)
+            V2.Palette.panelGradient.allowsHitTesting(false)
+            V2PanelDragLayer()
             content(dial: dial, vertical: vertical)
         }
         .clipShape(RoundedRectangle(cornerRadius: V2.Size.cornerRadius, style: .continuous))
@@ -276,24 +310,26 @@ struct V2PanelView: View {
                 .strokeBorder(V2.Palette.border, lineWidth: 1)
         )
         .overlay {
-            V2MenuButton()
-                .position(menuButtonPosition(vertical: vertical, dial: dial))
+            V2MenuButton(symbol: "line.3.horizontal", label: "Menu", action: .toggleBar)
+                .position(menuButtonPosition(vertical: vertical, dial: dial, gap: 1.5))
+            V2MenuButton(symbol: "circle.dashed", label: "Zwiń do kuli", action: .collapse)
+                .position(menuButtonPosition(vertical: vertical, dial: dial, gap: 0.5))
         }
         .contextMenu { V2ContextMenuContent() }
     }
 
     /// Sits in the valley between the timer and clock dials, on the dials'
     /// bottom line (horizontal) or their right edge (vertical).
-    private func menuButtonPosition(vertical: Bool, dial: CGFloat) -> CGPoint {
+    private func menuButtonPosition(vertical: Bool, dial: CGFloat, gap: CGFloat) -> CGPoint {
         let radius: CGFloat = 11
         if vertical {
             let y = V2.Size.padVertical + dial / 2
-                + (dial + V2.Size.gapVertical) * 1.5
+                + (dial + V2.Size.gapVertical) * gap
             let x = V2.Size.padVertical + dial - radius
             return CGPoint(x: x, y: y)
         }
         let x = V2.Size.padHorizontalX + dial / 2
-            + (dial + V2.Size.gapHorizontal) * 1.5
+            + (dial + V2.Size.gapHorizontal) * gap
         let y = V2.Size.padHorizontalY + dial - radius
         return CGPoint(x: x, y: y)
     }
@@ -320,20 +356,25 @@ struct V2PanelView: View {
 }
 
 final class V2MenuHitButton: NSButton {
+    var menuAction: V2Action = .toggleBar
     override var mouseDownCanMoveWindow: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    @objc func toggleBar() { V2Action.toggleBar.post() }
+    @objc func toggleBar() { menuAction.post() }
 }
 
 private struct V2MenuHitTarget: NSViewRepresentable {
+    let label: String
+    let action: V2Action
+
     func makeNSView(context: Context) -> V2MenuHitButton {
         let button = V2MenuHitButton()
         button.isBordered = false
         button.isTransparent = true
         button.target = button
         button.action = #selector(V2MenuHitButton.toggleBar)
-        button.setAccessibilityLabel("Menu")
+        button.menuAction = action
+        button.setAccessibilityLabel(label)
         return button
     }
 
@@ -341,18 +382,21 @@ private struct V2MenuHitTarget: NSViewRepresentable {
 }
 
 private struct V2MenuButton: View {
+    let symbol: String
+    let label: String
+    let action: V2Action
     @State private var hovering = false
 
     var body: some View {
-        Image(systemName: "line.3.horizontal")
+        Image(systemName: symbol)
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(V2.Palette.icon.opacity(hovering ? 1.0 : 0.75))
             .frame(width: 22, height: 22)
             .background(Circle().fill(Color.white.opacity(hovering ? 0.12 : 0.06)))
             .accessibilityHidden(true)
-            .overlay { V2MenuHitTarget() }
+            .overlay { V2MenuHitTarget(label: label, action: action) }
             .onHover { hovering = $0 }
-            .help("Menu")
+            .help(label)
     }
 }
 

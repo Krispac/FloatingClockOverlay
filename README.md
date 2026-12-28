@@ -31,6 +31,8 @@ upstream licence and adds the personal v2 interface and work/break model.
 - Closing the MacBook lid pauses an active work or break timer. Resume it
   manually after opening the lid.
 - Clock dial: current `HH:mm`.
+- Drag the panel background to move the expanded clock. The circular button
+  between the work and timer dials collapses it directly to the orb.
 - The small hamburger button between the timer and clock dials, on the dials'
   bottom line, opens the control bar; clicking an action, the button again, or
   anywhere outside closes it.
