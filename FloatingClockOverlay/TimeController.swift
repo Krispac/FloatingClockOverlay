@@ -38,6 +38,7 @@ final class TimeController: ObservableObject {
     // MARK: - Tick
     private var tickSink: AnyCancellable?
     private var soundSettingSink: AnyCancellable?
+    private var workDurationSink: AnyCancellable?
     private var lidMonitor: Timer?
     private var lidWasClosed = false
     private var sleepObserver: NSObjectProtocol?
@@ -62,6 +63,16 @@ final class TimeController: ObservableObject {
         tickSink = Timer.publish(every: 0.1, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in self?.tick() }
+
+        // Published sends before the property is updated, so use the new value.
+        workDurationSink = ClockSettings.shared.$workBeforeBreakMinutes
+            .dropFirst()
+            .sink { [weak self] minutes in
+                guard let self, self.timerState == .idle else { return }
+                let duration = TimeInterval(max(1, minutes) * 60)
+                self.timerPausedRemaining = duration
+                self.timerRemaining = duration
+            }
 
         soundSettingSink = ClockSettings.shared.$gongEnabled
             .dropFirst()

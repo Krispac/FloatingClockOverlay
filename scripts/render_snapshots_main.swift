@@ -203,6 +203,20 @@ expect("overtime at start", DialProgress.overtime(0, grace: 900), 0)
 expect("overtime at half",  DialProgress.overtime(450, grace: 900), 0.5)
 
 MainActor.assumeIsolated {
+    let suite = "FCOMigrationProbe.\(UUID().uuidString)"
+    let migrationDefaults = UserDefaults(suiteName: suite)!
+    defer { migrationDefaults.removePersistentDomain(forName: suite) }
+    precondition(ClockSettings.migratedGongEnabled(in: migrationDefaults))
+    migrationDefaults.set(false, forKey: "timerSoundEnabled")
+    precondition(!ClockSettings.migratedGongEnabled(in: migrationDefaults))
+    precondition(migrationDefaults.object(forKey: "gongEnabled") != nil)
+    migrationDefaults.set(true, forKey: "gongEnabled")
+    precondition(ClockSettings.migratedGongEnabled(in: migrationDefaults))
+    migrationDefaults.set(true, forKey: "timerSoundEnabled")
+    migrationDefaults.set(false, forKey: "gongEnabled")
+    precondition(!ClockSettings.migratedGongEnabled(in: migrationDefaults))
+    print("ok   gong migration preserves legacy and prioritizes existing setting")
+
     precondition(!TimerRunState.idle.orbAnimates)
     precondition(TimerRunState.running.orbAnimates)
     precondition(!TimerRunState.paused.orbAnimates)
@@ -232,6 +246,34 @@ MainActor.assumeIsolated {
     precondition(timer.timerState == .breakPaused)
     timer.timerReset()
     print("ok   lid closure pauses work and break; reopening preserves pause")
+
+    let settings = ClockSettings.shared
+    settings.workBeforeBreakMinutes = 30
+    precondition(timer.timerState == .idle && timer.timerRemaining == 1800)
+    settings.workBeforeBreakMinutes = 60
+    precondition(timer.timerState == .idle && timer.timerRemaining == 3600)
+    timer.timerStart()
+    let running = timer.timerRemaining
+    settings.workBeforeBreakMinutes = 90
+    precondition(timer.timerState == .running && timer.timerRemaining == running)
+    timer.timerPause()
+    let paused = timer.timerRemaining
+    settings.workBeforeBreakMinutes = 45
+    precondition(timer.timerState == .paused && timer.timerRemaining == paused)
+    timer.timerStart()
+    timer.timerPause()
+    precondition(timer.timerRemaining <= paused && timer.timerRemaining > paused - 2)
+    timer.breakStartNow()
+    let onBreak = timer.timerRemaining
+    settings.workBeforeBreakMinutes = 25
+    precondition(timer.timerState == .breakRunning && timer.timerRemaining == onBreak)
+    timer.breakPause()
+    let breakPaused = timer.timerRemaining
+    settings.workBeforeBreakMinutes = 35
+    precondition(timer.timerState == .breakPaused && timer.timerRemaining == breakPaused)
+    timer.endBreakEarly()
+    precondition(timer.timerState == .idle && timer.timerRemaining == 2100)
+    print("ok   work duration updates immediately only while idle")
 }
 
 if failures > 0 {

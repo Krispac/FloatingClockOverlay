@@ -85,7 +85,7 @@ final class ClockSettings: ObservableObject {
         let dailyLimit = dbl("dailyWorkLimitHours", default: 8)
         dailyWorkLimitHours = min(16, max(1, (dailyLimit * 2).rounded() / 2))
         breakColorIsGreen     = bool("breakColorIsGreen", default: true)
-        gongEnabled           = bool("gongEnabled", default: true)
+        gongEnabled           = Self.migratedGongEnabled(in: d)
         gongVolume            = min(1, max(0, dbl("gongVolume", default: 1)))
         breakEndSoundEnabled  = bool("breakEndSoundEnabled", default: false)
         workStartManual    = bool("workStartManual", default: false)
@@ -141,6 +141,18 @@ final class ClockSettings: ObservableObject {
     }
 
     // MARK: - Persistence
+
+    static func migratedGongEnabled(in defaults: UserDefaults) -> Bool {
+        if defaults.object(forKey: "gongEnabled") != nil {
+            return defaults.bool(forKey: "gongEnabled")
+        }
+        if defaults.object(forKey: "timerSoundEnabled") != nil {
+            let enabled = defaults.bool(forKey: "timerSoundEnabled")
+            defaults.set(enabled, forKey: "gongEnabled")
+            return enabled
+        }
+        return true
+    }
 
     private func setupPersistence() {
         let d = UserDefaults.standard
