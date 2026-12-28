@@ -1002,7 +1002,7 @@ struct NebulaOrbView: View {
     }
 
     private var isStatic: Bool {
-        timerState == .idle || timerState == .paused
+        !timerState.orbAnimates
     }
 
     private var period: Double {

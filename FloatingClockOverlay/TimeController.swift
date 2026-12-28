@@ -4,7 +4,18 @@ import UserNotifications
 import AppKit
 import IOKit
 
-enum TimerRunState   { case idle, running, paused, finished, breakRunning, breakPaused }
+enum TimerRunState {
+    case idle, running, paused, finished, breakRunning, breakPaused
+
+    var orbAnimates: Bool {
+        switch self {
+        case .running, .finished, .breakRunning:
+            return true
+        case .idle, .paused, .breakPaused:
+            return false
+        }
+    }
+}
 
 // Single source of truth for the work timer and the break countdown.
 // Accuracy: uses Date arithmetic, not tick-counting.

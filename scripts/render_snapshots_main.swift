@@ -203,6 +203,13 @@ expect("overtime at start", DialProgress.overtime(0, grace: 900), 0)
 expect("overtime at half",  DialProgress.overtime(450, grace: 900), 0.5)
 
 MainActor.assumeIsolated {
+    precondition(!TimerRunState.idle.orbAnimates)
+    precondition(TimerRunState.running.orbAnimates)
+    precondition(!TimerRunState.paused.orbAnimates)
+    precondition(TimerRunState.finished.orbAnimates)
+    precondition(TimerRunState.breakRunning.orbAnimates)
+    precondition(!TimerRunState.breakPaused.orbAnimates)
+    print("ok   orb animation matches all timer states")
     renderSnapshots()
     checkMenu()
     let timer = TimeController.shared
